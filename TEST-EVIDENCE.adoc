@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Test and benchmark evidence — graded honestly
+:toc: macro
+
+toc::[]
+
+Dated 24/12/2026. Grading follows
+`hyperpolymath/proven-tests-and-benches`: Actually-Proven requires a
+machine-checked proof ladder; Provisionally-Proven requires type-safe
+framework and assertions; everything else is Unproven tier, however good
+the tests are. Property evidence, example evidence and proof evidence
+are kept apart. No badge is claimed from this page.
+
+== Census
+
+[cols="2,1,3",options="header"]
+|===
+| Surface | Count | Grade
+| Elixir test files (`elixir-mcp/test/**/*_test.exs`) | 28 | Unproven tier (example/property)
+| Test/property cases by grep | 374 | grep count, not a run receipt; CI run is the receipt
+| Property tests (`property_test.exs`, consent properties) | present | property evidence, not proof
+| Consent bypass check with defeated-gate mutant | 1 harness | negative control; must fail on mutant
+| Benchmarks (`elixir-mcp/bench/throughput_bench.exs`) | 1 file, 7 scenarios | stdlib `:timer.tc`, no benchee dependency
+| Actually-Proven properties | 0 | none claimed
+| Coverage | `mix test --cover` in CI | line coverage summary in CI log; no threshold gate yet
+|===
+
+== What runs in CI (proven-cicd surface)
+
+Elixir 1.17/1.18/1.19 on OTP 27, compile warnings-as-errors, format
+check, tests, escript build and smoke, consent bypass self-test,
+Dialyzer, CodeQL, Scorecard, Hypatia, secret-scanner, SonarCloud.
+Known false-green: Dialyzer runs `continue-on-error: true`.
+Not attached: cicd-squabbler caller and `CI / gate` — both hit the
+estate `actions.lock` route decision, and the gate needs a
+required-check profile in `proven-cicd-and-workflows`
+(`profiles/ci-gate/hyperpolymath/feedback-o-tron.json`, absent at audit).
+Attaching either without that route would break by construction, so
+neither is faked here. Required status checks remain an owner settings
+act.
+
+== Bench receipt rule
+
+A bench number is evidence only with its command, commit and machine.
+Run: `cd elixir-mcp && mix run bench/throughput_bench.exs`. Numbers from
+CI or a laptop are not comparable and are not recorded here as facts.
