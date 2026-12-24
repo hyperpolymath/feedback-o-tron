@@ -42,7 +42,11 @@ defmodule FeedbackATron.CLI do
           {:error, {app, reason}} ->
             IO.puts(
               :stderr,
-              "feedback-o-tron: #{app} did not start: #{describe_start_failure(reason)}"
+              "feedback-o-tron: #{app} did not start: " <>
+                describe_start_failure(
+                  reason,
+                  FeedbackATron.Doors.config(doors, System.get_env())
+                )
             )
 
             {:halt, 1}
@@ -241,24 +245,58 @@ defmodule FeedbackATron.CLI do
 
   # Startup failures are supervision-tree terms; say what they mean when we
   # know what they mean, and never lose the term itself.
-  defp describe_start_failure(reason) do
+  #
+  # A port collision fails closed. 49722 is in the dynamic/private range,
+  # so the holder may be nothing more sinister than a temporary outgoing
+  # connection the OS numbered first -- but the answer is still to stop,
+  # name the address, and let a person decide. Never pick a substitute
+  # port silently (callers such as the boj cartridge are wired to the
+  # predictable address, and a wandering consent surface is a security
+  # defect), and never kill the holder.
+  @doc false
+  @spec describe_start_failure(term(), FeedbackATron.Doors.config()) :: String.t()
+  def describe_start_failure(
+        {:http_intake_ports_occupied,
+         %{http_ip: ip, primary_port: primary, fallback_port: fallback}, inner},
+        _config
+      ) do
+    "the HTTP intake cannot bind #{:inet.ntoa(ip)}:#{primary} (primary) " <>
+      "or #{:inet.ntoa(ip)}:#{fallback} (the one announced fallback): " <>
+      "both addresses are already in use (eaddrinuse). Nothing was " <>
+      "started, no other port was tried, and neither holder was " <>
+      "disturbed. Find the holders with " <>
+      "`ss -ltnp 'sport = :#{primary}'` and `ss -ltnp 'sport = :#{fallback}'` " <>
+      "(Linux) or `lsof -nP -iTCP:#{primary} -sTCP:LISTEN` and " <>
+      "`lsof -nP -iTCP:#{fallback} -sTCP:LISTEN` (macOS); then free one " <>
+      "of them yourself, or choose another port explicitly with " <>
+      "`serve --http-port N` or FEEDBACK_O_TRON_HTTP_PORT=N. " <>
+      "Startup term: " <> inspect(inner)
+  end
+
+  def describe_start_failure(reason, %{http_ip: ip, http_port: port}) do
     text = inspect(reason)
+    address = "#{:inet.ntoa(ip)}:#{port}"
 
-    hint =
-      cond do
-        String.contains?(text, "eaddrinuse") ->
-          " — the HTTP intake port is already in use. Free it, or choose " <>
-            "another with `serve --http-port N`."
+    cond do
+      String.contains?(text, "eaddrinuse") ->
+        "the HTTP intake cannot bind #{address}: address already in use " <>
+          "(eaddrinuse). Nothing was started, no substitute port was " <>
+          "chosen, and the holder was not disturbed. Find the holder with " <>
+          "`ss -ltnp 'sport = :#{port}'` (Linux) or " <>
+          "`lsof -nP -iTCP:#{port} -sTCP:LISTEN` (macOS); then free " <>
+          "#{address} yourself, or choose another port explicitly with " <>
+          "`serve --http-port N` or FEEDBACK_O_TRON_HTTP_PORT=N. " <>
+          "Startup term: " <> text
 
-        String.contains?(text, "eacces") ->
-          " — the HTTP intake port is not permitted to this user " <>
-            "(ports below 1024 usually need root)."
+      String.contains?(text, "eacces") ->
+        "the HTTP intake cannot bind #{address}: not permitted to this " <>
+          "user (eacces; ports below 1024 usually need root). Choose " <>
+          "another port explicitly with `serve --http-port N` or " <>
+          "FEEDBACK_O_TRON_HTTP_PORT=N. Startup term: " <> text
 
-        true ->
-          ""
-      end
-
-    text <> hint
+      true ->
+        text
+    end
   end
 
   defp parse_submit_args(args) do
@@ -369,13 +407,14 @@ defmodule FeedbackATron.CLI do
     SERVE:
         Runs the engine in this process and opens its doors: the MCP server on
         stdin/stdout (for Claude Code and other MCP hosts) and the HTTP intake
-        on 127.0.0.1:7722 (for boj and local tools). With the MCP door open
+        on 127.0.0.1:49722 (for boj and local tools). With the MCP door open
         the process exits when stdin closes; with --no-stdio it runs until
         stopped (Ctrl-C or SIGTERM). Environment: FEEDBACK_O_TRON_HTTP_PORT,
         FEEDBACK_O_TRON_HTTP_BIND.
         --no-stdio          Do not open the MCP door
         --no-http           Do not open the HTTP intake
-        --http-port N       HTTP intake port (default 7722)
+        --http-port N       HTTP intake port (default 49722; if occupied,
+                            falls back once, loudly, to 17322, then fails)
 
     SUBMIT OPTIONS:
         --repo REPO         Target repository (owner/repo, or product for Bugzilla)

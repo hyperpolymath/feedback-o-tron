@@ -105,6 +105,57 @@ defmodule FeedbackATron.CLITest do
     end
   end
 
+  describe "describe_start_failure/2" do
+    test "a port collision names the address, the holder lookup and the override" do
+      config = FeedbackATron.Doors.config([], %{})
+      assert config.http_port == 49722
+      assert config.http_ip == {127, 0, 0, 1}
+
+      message =
+        CLI.describe_start_failure(
+          {:shutdown, {:failed_to_start_child, Bandit, :eaddrinuse}},
+          config
+        )
+
+      assert message =~ "127.0.0.1:49722"
+      assert message =~ "address already in use"
+      assert message =~ "no substitute port was chosen"
+      assert message =~ "holder was not disturbed"
+      assert message =~ "ss -ltnp 'sport = :49722'"
+      assert message =~ "lsof -nP -iTCP:49722"
+      assert message =~ "serve --http-port N"
+      assert message =~ "FEEDBACK_O_TRON_HTTP_PORT=N"
+      # The supervision term itself is never lost.
+      assert message =~ "eaddrinuse"
+    end
+
+    test "both ports occupied names primary, fallback and both lookups" do
+      config = FeedbackATron.Doors.config([], %{})
+
+      reason =
+        {:http_intake_ports_occupied,
+         %{http_ip: {127, 0, 0, 1}, primary_port: 49722, fallback_port: 17322}, :eaddrinuse}
+
+      message = CLI.describe_start_failure(reason, config)
+
+      assert message =~ "127.0.0.1:49722 (primary)"
+      assert message =~ "127.0.0.1:17322 (the one announced fallback)"
+      assert message =~ "both addresses are already in use"
+      assert message =~ "no other port was tried"
+      assert message =~ "neither holder was disturbed"
+      assert message =~ "ss -ltnp 'sport = :49722'"
+      assert message =~ "ss -ltnp 'sport = :17322'"
+      assert message =~ "serve --http-port N"
+    end
+
+    test "an overridden port is the port named" do
+      config = FeedbackATron.Doors.config([http_port: 8123], %{})
+      message = CLI.describe_start_failure(:eaddrinuse, config)
+      assert message =~ "127.0.0.1:8123"
+      refute message =~ "49722"
+    end
+  end
+
   describe "run/2" do
     test "--version prints the canonical version and halts 0" do
       {result, out} = with_io(fn -> CLI.run(["--version"]) end)

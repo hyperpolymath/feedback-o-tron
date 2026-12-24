@@ -178,7 +178,7 @@ defmodule FeedbackATron.Credentials.FileStore do
           if platform do
             cred =
               Map.put(values, "source", "config_file")
-              |> Enum.map(fn {k, v} -> {String.to_atom(k), v} end)
+              |> Enum.flat_map(&known_cred_entry/1)
               |> Enum.into(%{})
               |> Map.put(:source, :config_file)
 
@@ -194,7 +194,27 @@ defmodule FeedbackATron.Credentials.FileStore do
     end
   end
 
+  # Credential keys accepted from TOML config. Whitelist map, never
+  # String.to_atom/1 on file input (atom-table exhaustion, CWE-400).
+  @known_cred_keys %{
+    "token" => :token,
+    "api_key" => :api_key,
+    "host" => :host,
+    "base_url" => :base_url,
+    "username" => :username,
+    "login" => :login,
+    "password" => :password,
+    "machine" => :machine
+  }
+
   @known_platforms ~w(github gitlab bitbucket codeberg bugzilla email nntp discourse mailman sourcehut jira matrix discord reddit)
+
+  defp known_cred_entry({key, value}) do
+    case Map.fetch(@known_cred_keys, key) do
+      {:ok, atom_key} -> [{atom_key, value}]
+      :error -> []
+    end
+  end
 
   defp safe_to_atom(str) do
     if str in @known_platforms do

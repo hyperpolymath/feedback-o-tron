@@ -45,12 +45,19 @@ and dialyses green.
 that goes away leaves no orphan.
 
 |HTTP intake
-|`127.0.0.1:7722`. `GET /health` answers
+|`127.0.0.1:49722`. `GET /health` answers
 `{"status":"ok","service":"feedback-o-tron","intake":"http"}`.
 |===
 
 Close either with `--no-stdio` or `--no-http`; closing both is an error.
-`--http-port N` moves the intake.
+`--http-port N` moves the intake. If the default 49722 is already occupied
+(it is in the dynamic/private range, so an OS may have handed it to a
+temporary outgoing connection), startup falls back exactly once to 17322,
+announced loudly in the log and on stderr; if 17322 is also occupied it
+fails closed naming both ports. It never hops to a random port and never
+kills the holder. Naming any other `--http-port` is exact and disables the
+fallback; `FEEDBACK_O_TRON_HTTP_FALLBACK_PORT` overrides it, or `none`
+disables it.
 
 `FeedbackATron.Doors.config/2` is the single place that decides which doors
 open. It reads application environment first, then OS environment:

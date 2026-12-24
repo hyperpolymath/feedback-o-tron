@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: CC-BY-SA-4.0
 // Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 = feedback-o-tron
-image:https://img.shields.io/badge/OpenSSF-Best_Practices-green?logo=openssourcesecurity[OpenSSF Best Practices,link="https://www.bestpractices.dev/en/projects/new?repo_url=https://github.com/hyperpolymath/feedback-o-tron"]
 
 
 image:https://img.shields.io/badge/License-MPL--2.0-blue.svg[License: MPL-2.0,link="https://www.mozilla.org/en-US/MPL/2.0/"]
 image:https://img.shields.io/badge/version-1.0.0-blue[Version 1.0.0]
-image:https://img.shields.io/badge/RSR-Certified-gold[RSR Certified]
 image:https://img.shields.io/badge/Idris2-contract_spec_%2B_runtime_validation-purple[Idris2 contract spec + Elixir runtime validation]
 
 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
@@ -20,7 +18,7 @@ v1.0.0, 2026-09-14
 :url-bitbucket: https://bitbucket.org/hyperpolymath/feedback-o-tron
 :url-codeberg: https://codeberg.org/hyperpolymath/feedback-o-tron
 
-**Autonomous multi-platform bug reporting for AI agents** — validated with real Bugzilla submissions (2026-02-07).
+**Agent-drafted, human-consented multi-platform bug reporting** — AI doors draft and research; only a human at a terminal, after reading the whole payload, can send. Validated with real Bugzilla submissions (2026-02-07).
 
 image:https://img.shields.io/badge/Validated-2%20Real%20Bugs%20Filed-brightgreen[Real World Tested]
 
@@ -98,7 +96,7 @@ That's it. Everything else is automatic.
 **What feedback-o-tron does:**
 
 * Sends bug reports to platforms you configure
-* Uses API tokens you provide (stored in environment variables only)
+* Uses API tokens you provide (environment variables first; it also reads `~/.netrc` and `~/.config/feedback-a-tron/credentials.toml` if present — see the note below)
 * Logs all operations locally (JSON-lines audit trail)
 * Deduplicates to prevent submitting the same bug twice
 
@@ -106,8 +104,9 @@ That's it. Everything else is automatic.
 
 * Collect analytics or telemetry
 * Send data anywhere except your configured platforms
-* Store your API tokens in files
-* Submit bugs without your explicit command
+* Submit bugs without your explicit terminal consent (MCP and HTTP doors never send; they return a draft for you to confirm)
+
+NOTE: File-based credentials are read if you have them (`~/.netrc`, `~/.config/feedback-a-tron/credentials.toml`); feedback-o-tron does not write tokens to files itself. Whether the file store stays is an open owner decision — until it is ruled on, this README states the behaviour as it is rather than promising env-only.
 
 **You control everything:** which platforms, dry-run mode, full audit trail, uninstall anytime.
 ====
@@ -142,7 +141,7 @@ Tell your AI: "Remove feedback-o-tron from my system"
 |Install Elixir from your distribution first: `dnf install elixir`, `apt install elixir`, `brew install elixir`. See link:docs/AI_INSTALLATION_GUIDE.adoc[the installation guide] for every route.
 
 |"401 Unauthorized"
-|The token is expired or lacks scopes. For GitHub, `gh auth login` and let the CLI hold the token. If it still 401s, check for a stale token in the environment first: a `GITHUB_TOKEN` or `GH_TOKEN` exported in your shell wins over the gh CLI, so `gh auth login` can succeed while an old environment variable keeps being sent. `echo "$GITHUB_TOKEN"` to see it, `unset GITHUB_TOKEN` to stop sending it.
+|The token is expired or lacks scopes. For GitHub, `gh auth login` and let the CLI hold the token. If it still 401s, check for a stale token in the environment first: a `GITHUB_TOKEN` or `GH_TOKEN` exported in your shell wins over the gh CLI, so `gh auth login` can succeed while an old environment variable keeps being sent. `test -n "$GITHUB_TOKEN" && echo set` to check whether one is set (never print the value itself), `unset GITHUB_TOKEN` to stop sending it.
 
 |"duplicate detected"
 |The deduplicator found an existing report. Read it first; if it is genuinely different, change the title so it is.
@@ -155,7 +154,7 @@ For manual installation without AI assistance, see the <<manual-quick-start,Manu
 
 == Overview
 
-feedback-o-tron is a tool for autonomous AI agents to submit bug reports across multiple platforms. Validated on 2026-02-07 with 2 real bugs filed to Fedora Bugzilla:
+feedback-o-tron lets AI agents draft and research bug reports across multiple platforms, and lets a human file them after explicit terminal consent. No agent-facing door sends on its own. Validated on 2026-02-07 with 2 real bugs filed to Fedora Bugzilla:
 
 * https://bugzilla.redhat.com/show_bug.cgi?id=2437503[Bug #2437503]: maliit-keyboard crash loop (SIGABRT)
 * https://bugzilla.redhat.com/show_bug.cgi?id=2437504[Bug #2437504]: xwaylandvideobridge portal error
@@ -164,7 +163,7 @@ Payload validation is stated twice, deliberately: an **Idris2-verified contract 
 
 === Key Features
 
-* **Multi-platform submission**: GitHub, GitLab, Bitbucket, Codeberg, Bugzilla, Email (6 platforms)
+* **Multi-platform submission**: 14 channel adapters (GitHub, GitLab, Bitbucket, Codeberg, Bugzilla, Email, Discord, Discourse, Jira, Mailman, Matrix, NNTP, Reddit, SourceHut). Validated with real filings: Bugzilla. The rest are implemented and mock-tested, not yet proven with live filings — treat them as experimental until receipted.
 * **Bugzilla REST API**: Full support for product/component/version targeting
 * **Synthesis Engine**: shapes raw feedback to the receiver's own issue-form template (research → synthesize → submit loop, agent-in-the-loop)
 * **Deduplication**: Prevents duplicate submissions using fuzzy matching (Levenshtein distance); successful submissions are recorded so recurring themes are recognized as recurring
@@ -183,7 +182,7 @@ Copy-paste this prompt to **any LLM or SLM** (Claude, ChatGPT, Gemini, local mod
 
 [source,text]
 ----
-I need you to set up feedback-o-tron, an autonomous bug reporting tool. Here's what you need to do:
+I need you to set up feedback-o-tron, an agent-drafted, human-consented bug reporting tool. Here's what you need to do:
 
 1. Clone the repository from https://github.com/hyperpolymath/feedback-o-tron
 2. Navigate to the elixir-mcp directory
@@ -206,7 +205,7 @@ The command prints the entire payload and waits for a typed "y". I type
 it, not you — with no terminal the command refuses and exits 3. Add
 --dry-run to see the payload and send nothing.
 
-Project status is in .machine_readable/6a2/STATE.a2ml.
+Project status is in .machine_readable/descriptiles/STATE.a2ml.
 ----
 
 The AI agent will read this prompt and execute all setup steps automatically.
@@ -256,7 +255,7 @@ mix escript.build
   --platform github \
   --dry-run
 
-# Run the engine: MCP on stdin/stdout, HTTP intake on 127.0.0.1:7722
+# Run the engine: MCP on stdin/stdout, HTTP intake on 127.0.0.1:49722
 ./feedback-o-tron serve
 ----
 
@@ -269,7 +268,7 @@ Validated on 2026-02-07:
 * ✅ 2 bugs filed to Fedora Bugzilla (https://bugzilla.redhat.com/show_bug.cgi?id=2437503[#2437503], https://bugzilla.redhat.com/show_bug.cgi?id=2437504[#2437504])
 * ✅ CLI module: Complete with --mcp-server, submit, --version, --help commands
 * ✅ Bugzilla REST API: Full product/component/version support
-* ✅ 6 platforms: GitHub, GitLab, Bitbucket, Codeberg, Bugzilla, Email
+* ✅ 14 channel adapters; Bugzilla validated with real filings, the rest experimental until receipted
 * ✅ Credential loading: Environment variables + CLI configs (gh, glab)
 * ✅ Deduplication: Fuzzy matching with Levenshtein distance
 * ✅ Audit logging: Complete event tracking with JSON-lines format
@@ -402,7 +401,7 @@ The MCP server exposes **three** feedback tools, designed as an interactive loop
     "raw_feedback": "The raw feedback/crash text...",
     "repo": "owner/repo",
     "context": {"version": "1.2.3", "trajectory": "..."},
-    "system_state": {"os": "Fedora 43"}
+    "system_state": {"os": "Fedora 45"}
   }
 }
 ----
@@ -465,12 +464,14 @@ That opens two doors:
 * *MCP* on stdin/stdout, for Claude Code and any other MCP host. With this
   door open the process exits when stdin closes, so a host that goes away
   does not leave an orphan behind.
-* *HTTP intake* on `127.0.0.1:7722`, for `boj` and local tools.
+* *HTTP intake* on `127.0.0.1:49722`, for `boj` and local tools.
   `GET /health` answers
   `{"status":"ok","service":"feedback-o-tron","intake":"http"}`.
 
 Close either one: `--no-stdio`, `--no-http`. Closing both is an error —
-there would be nothing to serve. `--http-port N` moves the intake;
+there would be nothing to serve. If 49722 is already occupied, the intake
+falls back exactly once to 17322, announced loudly; if both are occupied,
+startup fails naming both. No random port, ever. `--http-port N` moves the intake;
 `FEEDBACK_O_TRON_HTTP_PORT` and `FEEDBACK_O_TRON_HTTP_BIND` do the same from
 the environment.
 
@@ -644,7 +645,7 @@ Example function definition:
 
 **Error**: `{:error, :no_credentials}`
 
-* Check environment variables are set: `echo $GITHUB_TOKEN`
+* Check environment variables are set without printing their values: `test -n "$GITHUB_TOKEN" && echo set` (never `echo` a token itself)
 * Or check CLI configs exist:
   - `~/.config/gh/hosts.yml` (GitHub)
   - `~/.config/glab-cli/config.yml` (GitLab)
@@ -878,7 +879,7 @@ parseJSON : (schema : JSONSchema) -> String -> Either ParseError (JSONValue sche
 
 == License
 
-Licensed under MPL-2.0 (MPL-2.0).
+Code is licensed under MPL-2.0; prose and documentation under CC-BY-SA-4.0. See NOTICE and the LICENSES/ directory.
 
 See link:LICENSE.txt[LICENSE.txt] for details.
 

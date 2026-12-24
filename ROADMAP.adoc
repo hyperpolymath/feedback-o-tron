@@ -25,7 +25,7 @@ per-component completion dashboard.
 
 === v1.1 — HTTP intake + boj cartridge (2026-07-09)
 
-* [x] HTTP intake (Bandit, localhost-only, `127.0.0.1:7722`, off by default via
+* [x] HTTP intake (Bandit, localhost-only, `127.0.0.1:49722`, off by default via
   `FEEDBACK_A_TRON_HTTP`) — a thin JSON adapter over the same `Submitter.submit/2`
   path as the MCP tools
 * [x] `bug-filing-mcp` boj cartridge (in `boj-server-cartridges`) wrapping the

@@ -14,7 +14,7 @@
                         │  ┌────────┐ ┌────────────┐ ┌─────────┐ │
                         │  │  MCP   │ │ Standalone │ │  HTTP   │ │
                         │  │ Server │ │CLI(Escript)│ │ Intake  │ │
-                        │  │3 tools │ │            │ │:7722 boj│ │
+                        │  │3 tools │ │            │ │ :49722  │ │
                         │  └───┬────┘ └─────┬──────┘ └────┬────┘ │
                         └──────│────────────│─────────────│──────┘
                                │            │             │
@@ -82,7 +82,7 @@ COMPONENT                          STATUS              NOTES
 INTERFACE LAYER
   MCP Server (Stdio/TCP)            ██████████ 100%    research/synthesize/submit tools
   CLI Module (Escript)              ██████████ 100%    Full flag support
-  HTTP Intake (Bandit, :7722)       ██████████ 100%    Localhost-only; off by default;
+  HTTP Intake (Bandit, :49722)       ██████████ 100%    Localhost-only; off by default;
                                                        drives boj bug-filing-mcp wire
 
 SYNTHESIS ENGINE (ELIXIR)
