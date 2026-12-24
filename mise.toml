@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 #
-# feedback-o-tron builds with Elixir on the BEAM. Nothing else is required.
+# feedback-o-tron builds with Elixir on the BEAM. Nothing else is required to
+# run it; Zig is only for the C library in ffi/zig, which nothing calls yet.
+# CI (.github/workflows/proofs.yml) must install the same Zig version.
 # These versions are pinned to an exact patch so local rehearsals are
 # reproducible. CI (.github/workflows/elixir-ci.yml) tests Elixir 1.17, 1.18
 # and 1.19 on OTP 27 — the same OTP series as this pin, and the documented
@@ -12,3 +14,4 @@
 erlang = "27.0"
 elixir = "1.19.5-otp-27"
 just = "latest"
+zig = "0.16.0"

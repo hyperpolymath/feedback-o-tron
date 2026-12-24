@@ -53,7 +53,7 @@ Also integrates with boj-server (cartridge system) — but feedback-o-tron is **
 | `elixir-mcp/lib/feedback_a_tron/synthesis/` | Synthesis Engine: TemplateFetcher/Cache, IntentClassifier, Hydrator, Research, Synthesizer, FormValidator, FormRenderer
 | `elixir-mcp/lib/feedback_a_tron/http_intake/router.ex` | Optional localhost HTTP intake (`:49722`) — the boj `bug-filing-mcp` cartridge wire
 | `src/abi/FeedbackOTron/Contract.idr` | Idris2-verified contract spec for form validation (total, proof-carrying; mirrored by FormValidator)
-| `ffi/zig/src/main.zig` | Zig FFI bridge — currently a stub; no FFI enforcement
+| `ffi/zig/src/main.zig` | Zig C library — built and called from C in CI; not used by the engine; no FFI enforcement
 | `elixir-mcp/test/deduplicator_test.exs` | Deduplicator tests: exact, fuzzy, substring matching
 | `elixir-mcp/test/submitter_test.exs` | Submitter tests for each platform (mocked HTTP)
 | `elixir-mcp/test/network_verifier_test.exs` | Network verifier tests (DNS, TLS, DNSSEC)

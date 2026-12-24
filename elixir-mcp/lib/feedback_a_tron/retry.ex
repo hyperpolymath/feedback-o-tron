@@ -30,6 +30,8 @@ defmodule FeedbackATron.Retry do
   - `:max_delay_ms` — cap on delay (default: 30000)
   - `:jitter` — add random jitter to delay (default: true)
   - `:on_retry` — callback `fn attempt, delay, error -> :ok end`
+  - `:retryable?` — `fn error -> boolean end` (default: `retryable?/1`).
+    Anything that creates something must pass `&Retry.not_received?/1`.
 
   ## Examples
 
@@ -53,7 +55,9 @@ defmodule FeedbackATron.Retry do
         success
 
       {:error, reason} = error ->
-        if attempt >= max or not retryable?(reason) do
+        retryable? = Keyword.get(opts, :retryable?, &retryable?/1)
+
+        if attempt >= max or not retryable?.(reason) do
           Logger.warning("[Retry] Giving up after #{attempt}/#{max} attempts: #{inspect(reason)}")
 
           error
@@ -106,7 +110,7 @@ defmodule FeedbackATron.Retry do
       :closed -> true
       :nxdomain -> true
       # HTTP 5xx are retryable
-      %{status: status} when status >= 500 -> true
+      %{status: status} when is_integer(status) and status >= 500 -> true
       # Rate limits are retryable (after wait)
       %FeedbackATron.Error.RateLimitError{} -> true
       %{status: 429} -> true
@@ -118,4 +122,32 @@ defmodule FeedbackATron.Retry do
       _ -> true
     end
   end
+
+  @doc """
+  True only when the error shows the platform did not take the request, so
+  sending it again cannot file it twice.
+
+  A person consents to one report. After a timeout, a dropped connection, a
+  5xx or an answer nobody recognised, the report may exist already; those are
+  reported to the person, who can look, and never re-sent from here.
+  """
+  @spec not_received?(term()) :: boolean()
+  def not_received?(reason) do
+    case reason do
+      %FeedbackATron.Error.RateLimitError{} -> true
+      %FeedbackATron.Error.NetworkError{reason: text} when is_binary(text) -> no_connection?(text)
+      %{status: 429} -> true
+      %{status: _} -> false
+      %{error: inner} -> not_received?(inner)
+      %{__exception__: true, reason: inner} -> not_received?(inner)
+      # Channels resolve the name before they connect.
+      {:dns_failed, _} -> true
+      {:dns_resolution_failed, _} -> true
+      :econnrefused -> true
+      :nxdomain -> true
+      _ -> false
+    end
+  end
+
+  defp no_connection?(text), do: text =~ ~r/:(econnrefused|nxdomain)\b/
 end

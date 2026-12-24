@@ -8,24 +8,29 @@ defmodule FeedbackATron.Deduplicator do
   - Exact match: Same title and body hash
   - Fuzzy match: Similar titles (Levenshtein distance)
   - Semantic match: Key phrase extraction and comparison
-  - Cross-platform tracking: Remembers what was submitted where
+  - Per-destination tracking: the same report to another repository or
+    platform is not a duplicate; the same report to the same place is
 
-  Stores submission history in ETS for fast lookups.
+  History is kept in `submissions.jsonl` in `FeedbackATron.StateDir`. Sending
+  happens only from `feedback-o-tron submit`, a process that exits straight
+  afterwards, so a history held only in memory never prevented a second send.
+  The file holds the title, destination, URL and a truncated hash of each sent
+  report, never its body. A long-running `serve` re-reads it when it changes.
   """
 
   use GenServer
   require Logger
 
-  alias FeedbackATron.TextSimilarity
+  alias FeedbackATron.{Channel, StateDir, TextSimilarity}
 
   @similarity_threshold 0.85
   @ets_table :feedback_submissions
+  @history_file "submissions.jsonl"
 
-  defstruct [
-    :submissions,
-    :title_index,
-    :hash_index
-  ]
+  # `records` is newest first. `file_size` is the size of the history file as
+  # last read or written here; a different size means another process sent
+  # something.
+  defstruct records: [], file: nil, file_size: 0
 
   # Client API
 
@@ -40,16 +45,21 @@ defmodule FeedbackATron.Deduplicator do
   - `{:ok, :unique}` - No duplicates found
   - `{:duplicate, existing}` - Exact duplicate found
   - `{:similar, matches}` - Similar issues found (user should confirm)
+
+  Only reports sent to the same place count. Pass `platform` to look at that
+  platform alone, and `destination` (`FeedbackATron.Channel.destination/2`) to
+  look at that server, room or list alone. Whatever is not given, or was not
+  recorded, matches anything.
   """
-  def check(issue) do
-    GenServer.call(__MODULE__, {:check, issue})
+  def check(issue, platform \\ nil, destination \\ nil) do
+    GenServer.call(__MODULE__, {:check, issue, platform, destination})
   end
 
   @doc """
-  Record a successful submission.
+  Record a successful submission. Returns once it is on disk.
   """
-  def record(issue, platform, result) do
-    GenServer.cast(__MODULE__, {:record, issue, platform, result})
+  def record(issue, platform, result, destination \\ nil) do
+    GenServer.call(__MODULE__, {:record, issue, platform, result, destination})
   end
 
   @doc """
@@ -60,7 +70,7 @@ defmodule FeedbackATron.Deduplicator do
   end
 
   @doc """
-  Clear all submission history (for testing).
+  Forget the history held in memory (for testing). The file is not touched.
   """
   def clear do
     GenServer.call(__MODULE__, :clear)
@@ -76,49 +86,71 @@ defmodule FeedbackATron.Deduplicator do
   # Server Implementation
 
   @impl true
-  def init(_opts) do
+  def init(opts) do
     # Create ETS table for fast lookups
     :ets.new(@ets_table, [:named_table, :set, :public, read_concurrency: true])
 
-    state = %__MODULE__{
-      submissions: %{},
-      title_index: %{},
-      hash_index: %{}
-    }
-
-    {:ok, state}
+    dir = StateDir.ensure!(Keyword.get(opts, :state_dir, StateDir.configured()))
+    {:ok, refresh(%__MODULE__{file: Path.join(dir, @history_file)})}
   end
 
   @impl true
-  def handle_call({:check, issue}, _from, state) do
+  def handle_call({:check, issue, platform, destination}, _from, state) do
+    state = refresh(state)
     title = issue[:title] || issue["title"] || ""
     body = issue[:body] || issue["body"] || ""
+
+    place = %{
+      repo: issue[:repo] || issue["repo"],
+      platform: platform,
+      destination: destination
+    }
+
     hash = compute_hash(title, body)
+    candidates = Enum.filter(state.records, &same_place?(&1, place))
 
     result =
-      cond do
-        # Check exact hash match
-        Map.has_key?(state.hash_index, hash) ->
-          existing = state.hash_index[hash]
-          {:duplicate, existing}
-
-        # Check fuzzy title match
-        similar = find_similar_titles(title, state.title_index) ->
-          if length(similar) > 0 do
-            {:similar, similar}
-          else
-            {:ok, :unique}
+      case Enum.find(candidates, &(&1.hash == hash)) do
+        nil ->
+          case find_similar_titles(title, candidates) do
+            [] -> {:ok, :unique}
+            similar -> {:similar, similar}
           end
 
-        true ->
-          {:ok, :unique}
+        existing ->
+          {:duplicate, existing}
       end
 
     {:reply, result, state}
   end
 
   @impl true
+  def handle_call({:record, issue, platform, result, destination}, _from, state) do
+    state = refresh(state)
+    title = issue[:title] || issue["title"] || ""
+    body = issue[:body] || issue["body"] || ""
+
+    submission = %{
+      hash: compute_hash(title, body),
+      title: title,
+      repo: issue[:repo] || issue["repo"],
+      platform: platform,
+      destination: destination,
+      result: result,
+      submitted_at: DateTime.utc_now()
+    }
+
+    remember_in_ets(submission)
+    state = append_to_file(state, submission)
+    Logger.info("Recorded submission: #{platform} - #{truncate(title, 50)}")
+
+    {:reply, :ok, %{state | records: [submission | state.records]}}
+  end
+
+  @impl true
   def handle_call({:get_history, issue_hash}, _from, state) do
+    state = refresh(state)
+
     history =
       case :ets.lookup(@ets_table, issue_hash) do
         [{^issue_hash, data}] -> data
@@ -129,45 +161,48 @@ defmodule FeedbackATron.Deduplicator do
   end
 
   @impl true
-  def handle_call(:clear, _from, _state) do
+  def handle_call(:clear, _from, state) do
     :ets.delete_all_objects(@ets_table)
-
-    {:reply, :ok,
-     %__MODULE__{
-       submissions: %{},
-       title_index: %{},
-       hash_index: %{}
-     }}
+    {:reply, :ok, %__MODULE__{file: state.file, file_size: file_size(state.file)}}
   end
 
   @impl true
   def handle_call(:stats, _from, state) do
+    state = refresh(state)
+    unique_hashes = state.records |> Enum.uniq_by(& &1.hash) |> length()
+
+    unique_titles =
+      state.records |> Enum.uniq_by(&TextSimilarity.normalize_title(&1.title)) |> length()
+
     stats = %{
-      total_submissions: map_size(state.submissions),
-      unique_titles: map_size(state.title_index),
-      unique_hashes: map_size(state.hash_index),
+      total_submissions: unique_hashes,
+      unique_titles: unique_titles,
+      unique_hashes: unique_hashes,
       ets_size: :ets.info(@ets_table, :size)
     }
 
     {:reply, stats, state}
   end
 
-  @impl true
-  def handle_cast({:record, issue, platform, result}, state) do
-    title = issue[:title] || issue["title"] || ""
-    body = issue[:body] || issue["body"] || ""
-    hash = compute_hash(title, body)
-    now = DateTime.utc_now()
+  # Private functions
 
-    submission = %{
-      hash: hash,
-      title: title,
-      platform: platform,
-      result: result,
-      submitted_at: now
-    }
+  # What either side does not know matches anything: better a needless question
+  # than a second report.
+  defp same_place?(record, place) do
+    Enum.all?(place, fn {key, wanted} ->
+      known = Map.get(record, key)
+      is_nil(wanted) or is_nil(known) or same?(key, known, wanted)
+    end)
+  end
 
-    # Store in ETS
+  # Forges ignore case in owner/repo. Room ids, list ids and paths do not, and
+  # Channel.location/1 has already dealt with host names.
+  defp same?(:repo, known, wanted), do: normalize_repo(known) == normalize_repo(wanted)
+  defp same?(_key, known, wanted), do: known == wanted
+
+  defp normalize_repo(repo), do: repo |> to_string() |> String.trim() |> String.downcase()
+
+  defp remember_in_ets(%{hash: hash, platform: platform} = submission) do
     existing =
       case :ets.lookup(@ets_table, hash) do
         [{^hash, data}] -> data
@@ -180,31 +215,103 @@ defmodule FeedbackATron.Deduplicator do
     }
 
     :ets.insert(@ets_table, {hash, updated})
-
-    # Update indexes
-    new_state = %{
-      state
-      | submissions: Map.put(state.submissions, hash, submission),
-        title_index: Map.put(state.title_index, TextSimilarity.normalize_title(title), hash),
-        hash_index: Map.put(state.hash_index, hash, submission)
-    }
-
-    Logger.info("Recorded submission: #{platform} - #{truncate(title, 50)}")
-
-    {:noreply, new_state}
   end
 
-  # Private functions
+  # --- history file ---
+
+  defp refresh(state) do
+    case file_size(state.file) do
+      size when size == state.file_size -> state
+      size -> load(state, size)
+    end
+  end
+
+  defp load(state, size) do
+    records =
+      case File.read(state.file) do
+        {:ok, content} ->
+          content |> String.split("\n", trim: true) |> Enum.flat_map(&decode_record/1)
+
+        {:error, _} ->
+          []
+      end
+
+    :ets.delete_all_objects(@ets_table)
+    Enum.each(records, &remember_in_ets/1)
+    %{state | records: Enum.reverse(records), file_size: size}
+  end
+
+  # A report that was sent stays sent even if it cannot be written down, so a
+  # write failure is said out loud and is not an error of the submission.
+  defp append_to_file(state, submission) do
+    line =
+      Jason.encode!(%{
+        hash: submission.hash,
+        title: submission.title,
+        repo: submission.repo,
+        platform: submission.platform,
+        destination: submission.destination,
+        url: is_map(submission.result) && Map.get(submission.result, :url),
+        submitted_at: submission.submitted_at
+      })
+
+    with {:ok, handle} <- StateDir.open_append(state.file),
+         :ok <- IO.write(handle, line <> "\n"),
+         :ok <- File.close(handle) do
+      %{state | file_size: file_size(state.file)}
+    else
+      {:error, reason} ->
+        Logger.warning(
+          "could not write #{state.file} (#{inspect(reason)}); " <>
+            "a later run will not recognise this report as already sent"
+        )
+
+        state
+    end
+  end
+
+  # An unreadable line costs that line, never the rest of the history.
+  defp decode_record(line) do
+    with {:ok, %{"hash" => hash, "title" => title, "platform" => name} = entry}
+         when is_binary(hash) and is_binary(title) <- Jason.decode(line),
+         {:ok, platform} <- Channel.platform_from_string(name),
+         {:ok, at, _offset} <- DateTime.from_iso8601(entry["submitted_at"] || "") do
+      url = if is_binary(entry["url"]), do: entry["url"]
+
+      [
+        %{
+          hash: hash,
+          title: title,
+          repo: entry["repo"],
+          platform: platform,
+          destination: entry["destination"],
+          result: %{platform: platform, url: url},
+          submitted_at: at
+        }
+      ]
+    else
+      _ -> []
+    end
+  end
+
+  defp file_size(path) do
+    case File.stat(path) do
+      {:ok, %{size: size}} -> size
+      {:error, _} -> 0
+    end
+  end
 
   defp compute_hash(title, body) do
     content = "#{TextSimilarity.normalize_title(title)}:#{TextSimilarity.normalize_body(body)}"
     :crypto.hash(:sha256, content) |> Base.encode16(case: :lower) |> binary_part(0, 16)
   end
 
-  defp find_similar_titles(title, title_index) do
+  defp find_similar_titles(title, records) do
     normalized = TextSimilarity.normalize_title(title)
 
-    title_index
+    records
+    |> Enum.map(&{TextSimilarity.normalize_title(&1.title), &1.hash})
+    |> Enum.uniq_by(fn {indexed_title, _hash} -> indexed_title end)
     |> Enum.filter(fn {indexed_title, _hash} ->
       TextSimilarity.similarity(normalized, indexed_title) >= @similarity_threshold
     end)

@@ -36,6 +36,26 @@ defmodule FeedbackATron.HTTPIntake.RouterTest do
     assert "title" in body["fields"]
   end
 
+  test "a web page cannot call this door; local callers can" do
+    call = fn origin ->
+      conn(:post, "/api/v1/research_feedback", Jason.encode!(%{title: "t"}))
+      |> put_req_header("content-type", "application/json")
+      |> then(&if origin, do: put_req_header(&1, "origin", origin), else: &1)
+      |> Router.call(@opts)
+      |> Map.fetch!(:status)
+    end
+
+    # DNS rebinding: the page is on its own host name, which now resolves here.
+    assert call.("http://attacker.example:49722") == 403
+    assert call.("https://localhost.attacker.example") == 403
+    assert call.("null") == 403
+
+    # 400: past the check, and rejected for the missing repo.
+    assert call.(nil) == 400
+    assert call.("http://localhost:3000") == 400
+    assert call.("http://127.0.0.1:49722") == 400
+  end
+
   test "unknown route returns 404 json" do
     conn = conn(:get, "/nope") |> Router.call(@opts)
     assert conn.status == 404

@@ -2,7 +2,7 @@
 # Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 defmodule FeedbackATron.Channels.Reddit do
   @moduledoc """
-  Reddit channel — HTTPS only.
+  Reddit channel — HTTPS only. Not built yet: see `not_built/0`.
 
   Submits feedback as self-posts to a subreddit via OAuth2.
 
@@ -31,6 +31,11 @@ defmodule FeedbackATron.Channels.Reddit do
 
   # Reddit API requirement: identify the app in User-Agent
   @user_agent "feedback-o-tron/1.0 (by /u/hyperpolymath)"
+
+  # The request code below exists, but nothing can tell it which subreddit to
+  # post to: no door has a way to pass one.
+  @impl true
+  def not_built, do: "There is no way to name the subreddit."
 
   @impl true
   def platform, do: :reddit

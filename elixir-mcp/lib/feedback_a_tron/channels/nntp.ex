@@ -14,6 +14,7 @@ defmodule FeedbackATron.Channels.NNTP do
   @behaviour FeedbackATron.Channel
 
   require Logger
+  alias FeedbackATron.Channels.MailText
   alias FeedbackATron.SecureDNS
 
   @nntps_port 563
@@ -34,6 +35,9 @@ defmodule FeedbackATron.Channels.NNTP do
       true -> :ok
     end
   end
+
+  @impl true
+  def destination(cred), do: "#{cred.server} #{cred[:newsgroup]}"
 
   @impl true
   def submit(issue, cred, opts) do
@@ -61,6 +65,10 @@ defmodule FeedbackATron.Channels.NNTP do
   # Connect via implicit TLS (port 563)
   defp connect_nntps(ip, port, server_hostname) do
     ssl_opts = [
+      # Without active: false, :ssl.recv/3 answers {:error, :einval}.
+      :binary,
+      active: false,
+      packet: :line,
       verify: :verify_peer,
       cacerts: :public_key.cacerts_get(),
       depth: 3,
@@ -116,15 +124,14 @@ defmodule FeedbackATron.Channels.NNTP do
       date = Calendar.strftime(DateTime.utc_now(), "%a, %d %b %Y %H:%M:%S +0000")
 
       article = [
-        "From: #{from}\r\n",
-        "Newsgroups: #{newsgroup}\r\n",
-        "Subject: #{issue.title}\r\n",
+        "From: #{MailText.header(from)}\r\n",
+        "Newsgroups: #{MailText.header(newsgroup)}\r\n",
+        "Subject: #{MailText.header(issue.title)}\r\n",
         "Date: #{date}\r\n",
         "Message-ID: #{message_id}\r\n",
         "User-Agent: FeedbackATron/1.0\r\n",
         "\r\n",
-        escape_body(issue.body),
-        "\r\n.\r\n"
+        MailText.body(issue.body)
       ]
 
       :ssl.send(socket, article)
@@ -149,13 +156,6 @@ defmodule FeedbackATron.Channels.NNTP do
       {:ok, data} -> {:ok, String.trim(IO.iodata_to_binary(data))}
       {:error, reason} -> {:error, {:nntp_recv_error, reason}}
     end
-  end
-
-  # Dot-stuffing per RFC 3977 Section 3.1.1
-  defp escape_body(body) do
-    body
-    |> String.replace("\r\n.", "\r\n..")
-    |> String.replace(~r/\n\./, "\n..")
   end
 
   defp generate_message_id do

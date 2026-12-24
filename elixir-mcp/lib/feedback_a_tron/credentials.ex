@@ -6,15 +6,18 @@ defmodule FeedbackATron.Credentials do
 
   Credentials are loaded from:
   1. Environment variables (GITHUB_TOKEN, GITLAB_TOKEN, etc.)
-  2. CLI configs (~/.config/gh/hosts.yml, ~/.config/glab-cli/config.yml)
-  3. Secure credential store (system keyring)
-  4. Encrypted config file (.feedback-a-tron/credentials.enc)
+  2. CLI configs (~/.config/gh/hosts.yml, ~/.config/glab-cli/config.yml),
+     and `gh auth token`, which also answers for the system keyring
+  3. Plain-text files (~/.netrc, ~/.config/feedback-a-tron/credentials.toml);
+     see `FeedbackATron.Credentials.FileStore`
 
-  Supports multiple credentials per platform for rotation.
+  Nothing here is encrypted by this engine. Supports multiple credentials per
+  platform for rotation. The struct never prints its contents.
   """
 
   require Logger
 
+  @derive {Inspect, only: []}
   defstruct [
     :github,
     :gitlab,
@@ -89,7 +92,7 @@ defmodule FeedbackATron.Credentials do
       nil -> {:error, :no_credentials}
       [] -> {:error, :no_credentials}
       [cred] -> {:ok, cred}
-      creds when is_list(creds) -> {:ok, rotate(creds)}
+      creds when is_list(creds) -> {:ok, rotate(platform, creds)}
     end
   end
 
@@ -260,17 +263,20 @@ defmodule FeedbackATron.Credentials do
   defp load_email_config do
     case System.get_env("SMTP_HOST") do
       nil ->
-        nil
+        []
 
       host ->
-        %{
-          host: host,
-          port: String.to_integer(System.get_env("SMTP_PORT", "587")),
-          username: System.get_env("SMTP_USERNAME"),
-          password: System.get_env("SMTP_PASSWORD"),
-          from_address: System.get_env("SMTP_FROM", "feedback@localhost"),
-          default_recipient: System.get_env("FEEDBACK_EMAIL_TO")
-        }
+        [
+          %{
+            source: :env,
+            smtp_server: host,
+            port: String.to_integer(System.get_env("SMTP_PORT", "465")),
+            username: System.get_env("SMTP_USERNAME"),
+            password: System.get_env("SMTP_PASSWORD"),
+            from_address: System.get_env("SMTP_FROM", "feedback@localhost"),
+            default_recipient: System.get_env("FEEDBACK_EMAIL_TO")
+          }
+        ]
     end
   end
 
@@ -313,7 +319,7 @@ defmodule FeedbackATron.Credentials do
             }
           ]
         else
-          Logger.warning("Discourse URL must be HTTPS, ignoring: #{url}")
+          Logger.warning("DISCOURSE_URL ignored: it must start with https://")
           []
         end
     end
@@ -408,7 +414,7 @@ defmodule FeedbackATron.Credentials do
             }
           ]
         else
-          Logger.warning("Jira URL must be HTTPS, ignoring: #{url}")
+          Logger.warning("JIRA_URL ignored: it must start with https://")
           []
         end
     end
@@ -431,7 +437,7 @@ defmodule FeedbackATron.Credentials do
             }
           ]
         else
-          Logger.warning("Matrix homeserver must be HTTPS, ignoring: #{homeserver}")
+          Logger.warning("MATRIX_HOMESERVER ignored: it must start with https://")
           []
         end
     end
@@ -471,7 +477,11 @@ defmodule FeedbackATron.Credentials do
           if String.starts_with?(url, "https://discord.com/api/webhooks/") do
             [%{source: :env, webhook_url: url} | creds]
           else
-            Logger.warning("DISCORD_WEBHOOK_URL must be HTTPS Discord webhook, ignoring: #{url}")
+            # Never the value: a webhook URL is itself the secret.
+            Logger.warning(
+              "DISCORD_WEBHOOK_URL ignored: it must start with https://discord.com/api/webhooks/"
+            )
+
             creds
           end
       end
@@ -509,13 +519,12 @@ defmodule FeedbackATron.Credentials do
     end
   end
 
-  # Simple round-robin rotation using process dictionary
-  # In production, use ETS or Agent for shared state
-  defp rotate(creds) do
-    key = :credential_rotation_index
-    current = Process.get(key, 0)
-    next = rem(current + 1, length(creds))
-    Process.put(key, next)
-    Enum.at(creds, current)
+  # Round-robin per platform, held in the calling process. One shared index
+  # for all platforms walked off the end of the shorter lists and returned nil.
+  defp rotate(platform, creds) do
+    key = {:credential_rotation_index, platform}
+    index = Process.get(key, 0)
+    Process.put(key, index + 1)
+    Enum.at(creds, rem(index, length(creds)))
   end
 end

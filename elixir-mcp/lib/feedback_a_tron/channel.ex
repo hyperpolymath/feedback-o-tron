@@ -51,6 +51,73 @@ defmodule FeedbackATron.Channel do
   @callback validate_creds(cred()) :: :ok | {:error, String.t()}
 
   @doc """
+  What this channel adds to every report besides the title and body, as
+  `{name, value}` pairs, so the consent preview can show it.
+  """
+  @callback fixed_fields(opts()) :: [{String.t(), String.t()}]
+
+  @doc """
+  Where on the platform this credential sends to, when the report's `repo`
+  does not say: the server, room, list or project. Used to tell two
+  destinations apart in the submission history, so it must hold no secret.
+  """
+  @callback destination(cred()) :: String.t()
+
+  @doc """
+  What to use instead, from a channel that cannot send yet. A channel that can
+  send does not define this.
+  """
+  @callback not_built() :: String.t()
+  @optional_callbacks fixed_fields: 1, destination: 1, not_built: 0
+
+  @doc """
+  `:ok`, or `{:error, reason}` for a platform that is registered but not built.
+
+  Asked before anything else, dry runs and drafts included: neither may
+  suggest that a report could be sent this way.
+  """
+  @spec built(atom()) :: :ok | {:error, %{platform: atom(), error: String.t()}}
+  def built(platform) do
+    with {:ok, mod} <- get(platform),
+         true <- Code.ensure_loaded?(mod) and function_exported?(mod, :not_built, 0) do
+      {:error, %{platform: platform, error: "not built yet. #{mod.not_built()}"}}
+    else
+      _ -> :ok
+    end
+  end
+
+  @doc "The `c:destination/1` of `platform` for `cred`, or `nil` where the repo says it all."
+  @spec destination(atom(), cred()) :: String.t() | nil
+  def destination(platform, cred) do
+    with {:ok, mod} <- get(platform),
+         true <- Code.ensure_loaded?(mod) and function_exported?(mod, :destination, 1) do
+      mod.destination(cred)
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "Host, port and path of a URL: never user information or a query."
+  @spec location(String.t()) :: String.t()
+  def location(url) do
+    uri = URI.parse(url)
+    port = if uri.port in [nil, 443], do: "", else: ":#{uri.port}"
+    # Host names ignore case; paths do not.
+    String.trim_trailing("#{String.downcase(uri.host || "")}#{port}#{uri.path}", "/")
+  end
+
+  @doc "The `c:fixed_fields/1` of `platform`, or `[]`."
+  @spec fixed_fields(atom(), opts()) :: [{String.t(), String.t()}]
+  def fixed_fields(platform, opts) do
+    with {:ok, mod} <- get(platform),
+         true <- Code.ensure_loaded?(mod) and function_exported?(mod, :fixed_fields, 1) do
+      mod.fixed_fields(opts)
+    else
+      _ -> []
+    end
+  end
+
+  @doc """
   Returns all registered channel modules, keyed by platform atom.
   """
   def registry do
@@ -72,6 +139,21 @@ defmodule FeedbackATron.Channel do
       discord: FeedbackATron.Channels.Discord,
       reddit: FeedbackATron.Channels.Reddit
     }
+  end
+
+  @doc """
+  The platform atom for a name typed by a person or read from a file.
+
+  `String.to_existing_atom/1` is not enough here: atoms exist only once a
+  module that mentions them is loaded, and in the built binary modules load on
+  first use, so every platform except the default was "not an existing atom".
+  """
+  @spec platform_from_string(term()) :: {:ok, atom()} | :error
+  def platform_from_string(name) do
+    case Enum.find(Map.keys(registry()), &(Atom.to_string(&1) == name)) do
+      nil -> :error
+      platform -> {:ok, platform}
+    end
   end
 
   @doc "Look up a channel module by platform atom."

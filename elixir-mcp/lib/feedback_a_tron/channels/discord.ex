@@ -66,6 +66,13 @@ defmodule FeedbackATron.Channels.Discord do
     end
   end
 
+  # https://discord.com/api/webhooks/ID/SECRET: the ID alone names the webhook.
+  @impl true
+  def destination(%{webhook_url: "https://discord.com/api/webhooks/" <> rest}),
+    do: "webhook " <> (rest |> String.split("/") |> hd())
+
+  def destination(cred), do: "channel #{cred[:channel_id]}"
+
   @impl true
   def submit(issue, cred, opts) do
     if cred[:webhook_url] do
@@ -131,9 +138,15 @@ defmodule FeedbackATron.Channels.Discord do
       post_url = "#{webhook_url}?wait=true"
 
       case Req.post(post_url, json: %{embeds: [embed]}, receive_timeout: 15_000) do
-        {:ok, %{status: 200, body: _resp}} ->
-          # Webhooks don't return enough info to construct a full message URL
-          {:ok, %{platform: :discord, url: webhook_url}}
+        {:ok, %{status: 200, body: resp}} ->
+          # Webhooks don't return enough info to construct a full message URL.
+          # Never the webhook URL: whoever has it can post as this webhook, and
+          # this value is printed, logged and kept in the history.
+          {:ok,
+           %{
+             platform: :discord,
+             url: "discord message #{resp["id"]} in channel #{resp["channel_id"]}"
+           }}
 
         {:ok, %{status: status, body: resp}} ->
           error_msg = extract_error(resp)

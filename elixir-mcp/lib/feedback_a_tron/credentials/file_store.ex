@@ -2,11 +2,14 @@
 # Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 defmodule FeedbackATron.Credentials.FileStore do
   @moduledoc """
-  Persistent credential storage using an encrypted TOML file.
+  Reads credentials a person has written to plain-text files.
 
   Supports loading credentials from:
-  - `~/.config/feedback-a-tron/credentials.toml` (plaintext, user-readable only)
+  - `~/.config/feedback-a-tron/credentials.toml`
   - `~/.netrc` (standard .netrc format for machine-token pairs)
+
+  Neither is encrypted. Keep both at mode 0600; a file other accounts can read
+  is still used, with a warning.
 
   This supplements the primary environment variable loading in Credentials.
 
@@ -26,6 +29,9 @@ defmodule FeedbackATron.Credentials.FileStore do
         login user@example.com
         password api_key_here
 
+  The one-line form, `machine github.com login oauth password ghp_...`, is read
+  the same way. `default` entries are ignored: they name no platform.
+
   ## TOML Config Format
 
       [github]
@@ -38,9 +44,13 @@ defmodule FeedbackATron.Credentials.FileStore do
       [bugzilla]
       api_key = "your_api_key"
       base_url = "https://bugzilla.redhat.com"
+
+  Other platforms take the keys their channel module documents.
   """
 
   require Logger
+
+  alias FeedbackATron.{Channel, StateDir}
 
   @netrc_path "~/.netrc"
   @config_path "~/.config/feedback-a-tron/credentials.toml"
@@ -60,11 +70,12 @@ defmodule FeedbackATron.Credentials.FileStore do
 
   Returns a map of `%{platform_atom => [%{source: :netrc, ...}]}`.
   """
-  def load_netrc do
-    path = Path.expand(@netrc_path)
+  def load_netrc(path \\ @netrc_path) do
+    path = Path.expand(path)
 
     case File.read(path) do
       {:ok, content} ->
+        warn_if_exposed(path)
         parse_netrc(content)
 
       {:error, :enoent} ->
@@ -81,12 +92,13 @@ defmodule FeedbackATron.Credentials.FileStore do
 
   Returns a map of `%{platform_atom => [%{source: :config_file, ...}]}`.
   """
-  def load_toml_config do
-    path = Path.expand(@config_path)
+  def load_toml_config(path \\ @config_path) do
+    path = Path.expand(path)
 
     case File.read(path) do
       {:ok, content} ->
-        parse_toml_config(content)
+        warn_if_exposed(path)
+        parse_toml_config(content, path)
 
       {:error, :enoent} ->
         %{}
@@ -109,14 +121,24 @@ defmodule FeedbackATron.Credentials.FileStore do
     Map.merge(netrc_creds, toml_creds, fn _key, v1, v2 -> v1 ++ v2 end)
   end
 
+  defp warn_if_exposed(path) do
+    if StateDir.exposed?(path) do
+      Logger.warning("#{path} can be read by other accounts; run: chmod 600 #{path}")
+    end
+  end
+
   # --- .netrc parser ---
 
+  # .netrc is a stream of whitespace-separated tokens; line breaks mean nothing
+  # to it outside comments and macdef bodies.
   defp parse_netrc(content) do
     content
+    |> String.replace(~r/^\s*macdef\b.*?(\n\s*\n|\z)/ms, "\n")
     |> String.split("\n")
-    |> Enum.map(&String.trim/1)
-    |> Enum.reject(&(&1 == "" or String.starts_with?(&1, "#")))
-    |> extract_netrc_entries()
+    |> Enum.reject(&(&1 |> String.trim_leading() |> String.starts_with?("#")))
+    |> Enum.flat_map(&String.split/1)
+    |> netrc_entries([])
+    |> Enum.reject(&is_nil(&1.password))
     |> Enum.reduce(%{}, fn entry, acc ->
       case Map.get(@netrc_machine_map, entry.machine) do
         nil ->
@@ -135,61 +157,51 @@ defmodule FeedbackATron.Credentials.FileStore do
     end)
   end
 
-  defp extract_netrc_entries(lines) do
-    extract_netrc_entries(lines, [], nil)
-  end
+  # Newest entry first, so the reduce above leaves them in file order.
+  defp netrc_entries(["machine", name | rest], entries),
+    do: netrc_entries(rest, [%{machine: name, login: nil, password: nil} | entries])
 
-  defp extract_netrc_entries([], entries, current) do
-    if current, do: [current | entries], else: entries
-  end
+  # "default" opens an entry too: without this its password would be read as
+  # belonging to the machine before it.
+  defp netrc_entries(["default" | rest], entries),
+    do: netrc_entries(rest, [%{machine: nil, login: nil, password: nil} | entries])
 
-  defp extract_netrc_entries(["machine " <> machine | rest], entries, current) do
-    entries = if current, do: [current | entries], else: entries
+  defp netrc_entries(["login", login | rest], [current | entries]),
+    do: netrc_entries(rest, [%{current | login: login} | entries])
 
-    extract_netrc_entries(rest, entries, %{
-      machine: String.trim(machine),
-      login: nil,
-      password: nil
-    })
-  end
+  defp netrc_entries(["password", password | rest], [current | entries]),
+    do: netrc_entries(rest, [%{current | password: password} | entries])
 
-  defp extract_netrc_entries(["login " <> login | rest], entries, current) when current != nil do
-    extract_netrc_entries(rest, entries, %{current | login: String.trim(login)})
-  end
-
-  defp extract_netrc_entries(["password " <> password | rest], entries, current)
-       when current != nil do
-    extract_netrc_entries(rest, entries, %{current | password: String.trim(password)})
-  end
-
-  defp extract_netrc_entries([_ | rest], entries, current) do
-    extract_netrc_entries(rest, entries, current)
-  end
+  defp netrc_entries([_ | rest], entries), do: netrc_entries(rest, entries)
+  defp netrc_entries([], entries), do: entries
 
   # --- TOML config parser ---
 
-  defp parse_toml_config(content) do
+  defp parse_toml_config(content, path) do
     case Toml.decode(content) do
       {:ok, config} ->
         config
         |> Enum.reduce(%{}, fn {platform_str, values}, acc ->
-          platform = safe_to_atom(platform_str)
+          case Channel.platform_from_string(platform_str) do
+            {:ok, platform} when is_map(values) ->
+              cred =
+                values
+                |> Enum.flat_map(&known_cred_entry/1)
+                |> Map.new()
+                |> Map.put(:source, :config_file)
+                |> bugzilla_token(platform)
 
-          if platform do
-            cred =
-              Map.put(values, "source", "config_file")
-              |> Enum.flat_map(&known_cred_entry/1)
-              |> Enum.into(%{})
-              |> Map.put(:source, :config_file)
+              Map.put(acc, platform, [cred])
 
-            Map.update(acc, platform, [cred], &[cred | &1])
-          else
-            acc
+            _ ->
+              acc
           end
         end)
 
-      {:error, reason} ->
-        Logger.warning("Failed to parse TOML config: #{inspect(reason)}")
+      # Not the reason: a TOML syntax error quotes the text around it, and the
+      # text in this file is credentials.
+      {:error, _reason} ->
+        Logger.warning("#{path} is not valid TOML; ignoring it")
         %{}
     end
   end
@@ -204,10 +216,35 @@ defmodule FeedbackATron.Credentials.FileStore do
     "username" => :username,
     "login" => :login,
     "password" => :password,
-    "machine" => :machine
+    "machine" => :machine,
+    "access_token" => :access_token,
+    "api_base" => :api_base,
+    "api_token" => :api_token,
+    "api_username" => :api_username,
+    "api_version" => :api_version,
+    "channel_id" => :channel_id,
+    "client_id" => :client_id,
+    "client_secret" => :client_secret,
+    "default_category_id" => :default_category_id,
+    "default_issue_type" => :default_issue_type,
+    "email" => :email,
+    "from" => :from,
+    "homeserver" => :homeserver,
+    "hyperkitty_url" => :hyperkitty_url,
+    "list_address" => :list_address,
+    "list_id" => :list_id,
+    "newsgroup" => :newsgroup,
+    "port" => :port,
+    "project_key" => :project_key,
+    "room_id" => :room_id,
+    "server" => :server,
+    "smtp_password" => :smtp_password,
+    "smtp_port" => :smtp_port,
+    "smtp_server" => :smtp_server,
+    "smtp_username" => :smtp_username,
+    "tracker" => :tracker,
+    "webhook_url" => :webhook_url
   }
-
-  @known_platforms ~w(github gitlab bitbucket codeberg bugzilla email nntp discourse mailman sourcehut jira matrix discord reddit)
 
   defp known_cred_entry({key, value}) do
     case Map.fetch(@known_cred_keys, key) do
@@ -216,13 +253,7 @@ defmodule FeedbackATron.Credentials.FileStore do
     end
   end
 
-  defp safe_to_atom(str) do
-    if str in @known_platforms do
-      String.to_existing_atom(str)
-    else
-      nil
-    end
-  rescue
-    ArgumentError -> nil
-  end
+  # Bugzilla calls it an API key; the channel sends it as its token.
+  defp bugzilla_token(%{api_key: key} = cred, :bugzilla), do: Map.put_new(cred, :token, key)
+  defp bugzilla_token(cred, _platform), do: cred
 end

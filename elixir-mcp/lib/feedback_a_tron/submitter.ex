@@ -124,8 +124,13 @@ defmodule FeedbackATron.Submitter do
         results =
           platforms
           |> Enum.map(fn platform ->
-            with :ok <- RateLimiter.check(platform),
-                 :ok <- maybe_dedupe(dedupe, platform, issue) do
+            # Per platform, so that filing on the first of several does not
+            # make the report a duplicate on the rest.
+            with :ok <- Channel.built(platform),
+                 :ok <- RateLimiter.check(platform),
+                 # A consented send is checked in send_report/3 instead, once
+                 # the credential says which server, room or list it goes to.
+                 :ok <- maybe_dedupe(dedupe and (dry_run or not consented), platform, issue) do
               # A dry run is a preview: it still passes rate-limit and dedup
               # checks above, but must not require credentials.
               cond do
@@ -153,23 +158,7 @@ defmodule FeedbackATron.Submitter do
                   # by any crash dump, and (c) went stale the moment the person
                   # re-authenticated. Synthesis.TemplateFetcher and
                   # Synthesis.Research already resolve at the point of use.
-                  with {:ok, cred} <- Credentials.get(Credentials.load(), platform) do
-                    result = Retry.with_backoff(fn -> do_submit(platform, issue, cred, opts) end)
-
-                    # Record only real successes: never dry runs (which
-                    # short-circuit above), never errors. Recording feeds the
-                    # deduplicator so recurring themes are recognized as recurring.
-                    case result do
-                      {:ok, submission_result} ->
-                        RateLimiter.record(platform)
-                        Deduplicator.record(issue, platform, submission_result)
-
-                      _ ->
-                        :ok
-                    end
-
-                    result
-                  end
+                  send_report(platform, issue, opts)
               end
             end
           end)
@@ -183,13 +172,14 @@ defmodule FeedbackATron.Submitter do
             submitted_at: DateTime.utc_now()
           })
 
-        # Results are {:ok, map} / {:error, term} tuples, which Jason cannot
-        # encode — inspect them so the audit entry is JSON-safe.
         AuditLog.log(:submission, %{
           id: submission_id,
-          issue: issue,
-          results: Enum.map(results, &inspect/1)
+          issue: AuditLog.describe_report(issue),
+          results: Enum.map(results, &audit_result/1)
         })
+
+        # The CLI halts the VM as soon as it gets this reply.
+        AuditLog.flush()
 
         {:reply, {:ok, submission_id, results}, new_state}
     end
@@ -216,17 +206,80 @@ defmodule FeedbackATron.Submitter do
     {:reply, result, state}
   end
 
-  # Platform-specific submission — delegates to Channel behaviour modules
-
-  defp do_submit(platform, issue, cred, opts) do
-    case Channel.get(platform) do
-      {:ok, channel_mod} ->
-        channel_mod.submit(issue, cred, opts)
-
-      {:error, :unknown_platform} ->
-        {:error, %{platform: platform, error: :unknown_platform}}
+  # Platform-specific submission — delegates to Channel behaviour modules.
+  #
+  # One person's yes covers one report, so only an attempt the platform
+  # demonstrably never took is repeated (see Retry.not_received?/1).
+  defp send_report(platform, issue, opts) do
+    with {:ok, cred} <- Credentials.get(Credentials.load(), platform),
+         {:ok, channel} <- find_channel(platform),
+         :ok <- check_creds(channel, platform, cred),
+         destination = Channel.destination(platform, cred),
+         :ok <- maybe_dedupe(Keyword.get(opts, :dedupe, true), platform, issue, destination),
+         {:ok, result} <- send_once(platform, channel, issue, cred, opts) do
+      # Record only real successes: never dry runs (which never get here),
+      # never errors. Recording feeds the deduplicator so recurring themes are
+      # recognized as recurring.
+      remember(platform, issue, result, destination)
+      {:ok, result}
     end
   end
+
+  defp send_once(platform, channel, issue, cred, opts) do
+    Retry.with_backoff(
+      fn -> guarded(platform, fn -> channel.submit(issue, cred, opts) end) end,
+      retryable?: &Retry.not_received?/1
+    )
+  end
+
+  defp find_channel(platform) do
+    with {:error, reason} <- Channel.get(platform) do
+      {:error, %{platform: platform, error: reason}}
+    end
+  end
+
+  # Every channel states what it needs, including that its URL is HTTPS.
+  defp check_creds(channel, platform, cred) do
+    with {:error, reason} <- channel.validate_creds(cred) do
+      {:error, %{platform: platform, error: reason}}
+    end
+  end
+
+  # A crash in one channel must not take down this process, and with it the
+  # results already obtained from the others. Only the kind of failure is
+  # reported: exception messages quote the terms involved, and here those
+  # include the credential.
+  defp guarded(platform, fun) do
+    fun.()
+  rescue
+    exception ->
+      {:error, %{platform: platform, error: {:channel_crashed, exception.__struct__}}}
+  catch
+    kind, _reason ->
+      {:error, %{platform: platform, error: {:channel_crashed, kind}}}
+  end
+
+  # The report is out; failing to note that locally does not undo it.
+  defp remember(platform, issue, result, destination) do
+    RateLimiter.record(platform)
+    Deduplicator.record(issue, platform, result, destination)
+  catch
+    :exit, _ ->
+      Logger.warning("#{platform}: sent, but the local history could not be updated")
+  end
+
+  defp audit_result({:ok, %{platform: platform, url: url}}),
+    do: %{platform: platform, status: :sent, url: url}
+
+  # No :would_submit here: that is the whole report.
+  defp audit_result({:ok, %{platform: platform, status: status}}),
+    do: %{platform: platform, status: status}
+
+  defp audit_result({:error, {kind, _matches}}) when kind in [:duplicate_found, :similar_found],
+    do: %{status: kind}
+
+  defp audit_result({:error, reason}),
+    do: %{status: :error, error: reason |> inspect() |> String.slice(0, 500)}
 
   # Helpers
 
@@ -264,7 +317,11 @@ defmodule FeedbackATron.Submitter do
       {:ok, form} ->
         case FormValidator.validate(form, template_data) do
           {:error, violations} ->
-            log_template_attempt(issue, template_file, false, %{violations: violations})
+            # Without :detail, which quotes the person's answers.
+            log_template_attempt(issue, template_file, false, %{
+              violations: Enum.map(violations, &Map.take(&1, [:field, :error]))
+            })
+
             {:error, {:schema_violation, violations}}
 
           :ok ->
@@ -289,10 +346,11 @@ defmodule FeedbackATron.Submitter do
     )
   end
 
-  defp maybe_dedupe(false, _platform, _issue), do: :ok
+  defp maybe_dedupe(check?, platform, issue, destination \\ nil)
+  defp maybe_dedupe(false, _platform, _issue, _destination), do: :ok
 
-  defp maybe_dedupe(true, _platform, issue) do
-    case Deduplicator.check(issue) do
+  defp maybe_dedupe(true, platform, issue, destination) do
+    case Deduplicator.check(issue, platform, destination) do
       {:ok, :unique} -> :ok
       {:duplicate, existing} -> {:error, {:duplicate_found, existing}}
       {:similar, matches} -> {:error, {:similar_found, matches}}

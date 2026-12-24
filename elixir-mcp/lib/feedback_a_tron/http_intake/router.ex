@@ -38,6 +38,7 @@ defmodule FeedbackATron.HTTPIntake.Router do
   # MCP door's wording so a cartridge relaying either sees the same sentence.
   @needs_consent_detail "This door never sends. The report was drafted and checked for duplicates, but filing it requires a person: run `feedback-o-tron submit ...` at a terminal, read the whole payload, and type y."
 
+  plug(:refuse_web_pages)
   plug(:match)
   plug(Plug.Parsers, parsers: [:json], pass: ["application/json"], json_decoder: Jason)
   plug(:dispatch)
@@ -153,6 +154,22 @@ defmodule FeedbackATron.HTTPIntake.Router do
 
   # --- helpers ---------------------------------------------------------------
 
+  # Research and synthesis read the forge with this person's own token, so a
+  # web page they happen to have open must not be able to call this door. A
+  # page can reach a loopback port under its own host name (DNS rebinding),
+  # which defeats the same-origin policy, but the browser still attaches an
+  # Origin header to its POSTs. The callers this door is for (the boj
+  # cartridge, curl) send none.
+  defp refuse_web_pages(conn, _opts) do
+    if conn |> get_req_header("origin") |> Enum.all?(&local_origin?/1) do
+      conn
+    else
+      conn |> send_json(403, %{error: "web_origin_refused"}) |> halt()
+    end
+  end
+
+  defp local_origin?(origin), do: URI.parse(origin).host in ["localhost", "127.0.0.1", "::1"]
+
   # Mirrors FeedbackATron.MCP.Tools.SubmitFeedback: required [title, body, repo].
   defp validate(params) when is_map(params) do
     case missing_fields(params, ["title", "body", "repo"]) do
@@ -214,7 +231,7 @@ defmodule FeedbackATron.HTTPIntake.Router do
           }
 
         {:error, %{platform: platform, error: error}} ->
-          %{platform: platform, status: "error", error: inspect(error)}
+          %{platform: platform, status: "error", error: Params.error_text(error)}
 
         {:error, {:duplicate_found, similar}} ->
           %{status: "skipped", reason: "duplicate", similar_issues: similar}

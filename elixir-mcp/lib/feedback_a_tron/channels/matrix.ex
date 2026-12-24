@@ -48,6 +48,9 @@ defmodule FeedbackATron.Channels.Matrix do
   end
 
   @impl true
+  def destination(cred), do: "#{FeedbackATron.Channel.location(cred.homeserver)} #{cred.room_id}"
+
+  @impl true
   def submit(issue, cred, opts) do
     homeserver = String.trim_trailing(cred.homeserver, "/")
     room_id = cred.room_id

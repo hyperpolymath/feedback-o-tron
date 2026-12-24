@@ -171,16 +171,22 @@ feedback-o-tron will:
 
 feedback-o-tron will NOT:
 - Send data anywhere except your configured platforms
-- Store tokens in files (uses environment variables)
+- Write your tokens to any file
 - Submit anything without your explicit command
 - Collect analytics or phone home
 
 Credential handling:
-  Tokens are read from environment variables first, then from the gh CLI
+  Tokens are read from environment variables first, then from the gh and glab
+  CLIs, then from ~/.netrc and ~/.config/feedback-a-tron/credentials.toml if
+  you have them (keep those at mode 0600)
   Never written to disk by feedback-o-tron
   You manage token lifecycle (creation, rotation, revocation)
 
-Audit log location: $TMPDIR/feedback_a_tron_audit.jsonl (local, never uploaded)
+What it keeps, in ~/.local/state/feedback-a-tron (readable by you only, never
+uploaded; FEEDBACK_O_TRON_STATE_DIR moves it):
+  feedback_a_tron_audit.jsonl  every attempt: title, destination, result, and
+                               the SHA-256 and size of the body, not the body
+  submissions.jsonl            what was sent where, to recognise duplicates
 
 Do you understand what feedback-o-tron will do with your credentials? (yes/no)
 ----

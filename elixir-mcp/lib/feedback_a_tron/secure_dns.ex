@@ -132,14 +132,18 @@ defmodule FeedbackATron.SecureDNS do
 
   defp parse_ip(_), do: nil
 
-  # DNS over TLS — connect via :ssl, send raw DNS query, parse response
-  defp do_dot_query(resolver_ip, port, hostname) do
+  @doc false
+  def do_dot_query(resolver_ip, port, hostname) do
     # Build DNS query packet (minimal A record query)
     query = build_dns_query(hostname)
-    # Prepend 2-byte length prefix for TCP DNS
-    packet = <<byte_size(query)::16>> <> query
 
     ssl_opts = [
+      # Without active: false, :ssl.recv/3 answers {:error, :einval}.
+      :binary,
+      active: false,
+      # DNS over TCP and TLS puts a 2-byte length before each message; the
+      # socket adds it, removes it, and waits for the whole message.
+      packet: 2,
       verify: :verify_peer,
       cacerts: :public_key.cacerts_get(),
       depth: 3,
@@ -149,7 +153,7 @@ defmodule FeedbackATron.SecureDNS do
     ip_charlist = :inet.ntoa(resolver_ip)
 
     with {:ok, socket} <- :ssl.connect(ip_charlist, port, ssl_opts, 5_000),
-         :ok <- :ssl.send(socket, packet),
+         :ok <- :ssl.send(socket, query),
          {:ok, response} <- :ssl.recv(socket, 0, 5_000) do
       :ssl.close(socket)
       parse_dns_response(response)
@@ -184,8 +188,8 @@ defmodule FeedbackATron.SecureDNS do
 
   # Parse DNS response — extract A record IPs
   defp parse_dns_response(
-         <<_length::16, _txn::16, _flags::16, _qdcount::16, ancount::16, _nscount::16,
-           _arcount::16, rest::binary>>
+         <<_txn::16, _flags::16, _qdcount::16, ancount::16, _nscount::16, _arcount::16,
+           rest::binary>>
        ) do
     # Skip question section
     {rest, _} = skip_question(rest)

@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MPL-2.0
 # STATE.a2ml — Project state checkpoint
 # Converted from STATE.scm on 2026-03-15
-# Updated 2026-09-14
+# Updated 2026-12-24
 
 [metadata]
 project = "feedback-o-tron"
 version = "1.0.0"
-last-updated = "2026-09-14"
+last-updated = "2026-12-24"
 status = "active-development"
 
 [project-context]
@@ -24,11 +24,12 @@ channels-gitlab = "90%"
 channels-bitbucket = "90%"
 channels-codeberg = "90%"
 channels-bugzilla = "100%"
-channels-email = "80%"
-deduplication = "wired (record/3 called on successful submission; check/1 consulted pre-dispatch and by Research)"
+channels-email = "not built; refused at every door (Mailman sends mail)"
+channels-reddit = "not built; refused at every door (no way to name the subreddit)"
+deduplication = "local history only, kept in submissions.jsonl, per platform and repository; the forge itself is searched by research_feedback but not before a CLI send"
 audit-logging = "100%"
 network-verifier = "70% (real probing; opt-in via Hydrator network_probe; BGP/RPKI partial)"
 rate-limiter = "100%"
 retry-backoff = "100%"
-zig-ffi = "stub"
+zig-ffi = "builds with Zig 0.16.0 and is called from C in CI; the engine does not use it"
 idris2 = "contract spec only (Contract.idr), no FFI enforcement"

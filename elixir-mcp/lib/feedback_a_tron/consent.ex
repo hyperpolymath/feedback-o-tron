@@ -27,9 +27,10 @@ defmodule FeedbackATron.Consent do
   * **One-time** — redeeming deletes the capability. It cannot be replayed
     by a second submit call, or by the batch path.
   * **Payload-bound** — a capability is issued over a digest of *exactly* the
-    report, destinations and labels that were shown to the person. Change one
-    character after the confirm and the capability no longer fits, so a
-    leaked or replayed value cannot be used to send something else.
+    report, the destinations, the labels and every other option a channel can
+    read (component, version and so on). Change one character after the
+    confirm and the capability no longer fits, so a leaked or replayed value
+    cannot be used to send something else.
   * **Expiring** — a capability that is not spent within `@ttl_ms` dies. A
     confirmation is about a report read now, not a licence to send later.
 
@@ -119,11 +120,19 @@ defmodule FeedbackATron.Consent do
       template: Map.get(issue, :template),
       template_data: Map.get(issue, :template_data),
       platforms: opts |> Keyword.get(:platforms, [:github]) |> List.wrap() |> Enum.sort(),
-      labels: opts |> Keyword.get(:labels, []) |> List.wrap() |> Enum.sort()
+      labels: opts |> Keyword.get(:labels, []) |> List.wrap() |> Enum.sort(),
+      # Everything else in opts is handed to the channel as well. Listed by
+      # exclusion, so an option added later is covered without anyone
+      # remembering to add it here.
+      other: opts |> Enum.reject(&not_sent?/1) |> Enum.sort()
     }
 
     :crypto.hash(:sha256, :erlang.term_to_binary(payload))
   end
+
+  # Accounted for above, or never part of what a platform receives.
+  @separate_opts [:platforms, :labels, :consent, :dry_run, :dedupe]
+  defp not_sent?({key, value}), do: key in @separate_opts or is_nil(value)
 
   @doc """
   True when a capability exists for this report right now, without spending it.

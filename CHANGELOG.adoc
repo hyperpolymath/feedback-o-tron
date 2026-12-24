@@ -32,8 +32,36 @@ capability
 * feat: add CLADE.a2ml — clade taxonomy declaration
 * feat: add AI-native installation experience
 
+==== Security
+
+* fix: the audit log was a file any local account could read, in the shared
+temp directory, holding whole report bodies. It is now owner-only in
+`+~/.local/state/feedback-a-tron+` and records the SHA-256 and size of a body
+instead. *Earlier versions leave `+feedback_a_tron_audit.jsonl+` in the temp
+directory; delete it yourself if you do not want it there.*
+* fix: an SMTP password and Discord webhook URLs could reach the log or the
+output
+* fix: one consent could file up to three identical reports
+* fix: a consent preview could be altered by control characters in the report
+* fix: report text could add headers to, or end, a mail or news message
+* fix: a web page could call the HTTP intake through DNS rebinding
+* deps: clear all 36 advisories reported by `+mix hex.audit+`, one critical
+(Mint, hostname check)
+
 ==== Fixed
 
+* fix: Email and Reddit answer "not built yet" at every door, instead of
+being drafted, previewed or asked about as if they could be sent
+* fix: the MCP and HTTP doors turned a request for matrix, mailman and others
+into a draft for GitHub
+* fix: the C library in `+ffi/zig+` builds and is tested from C
+* fix: the built binary refused every `+--platform+` except github
+* fix: a report to several platforms reached only the first
+* fix: duplicate detection now survives between runs, per platform and
+repository; `+--skip-dedupe+` overrides it
+* fix: SMTPS, NNTPS and DNS over TLS could not read any reply
+* fix: Bugzilla's 201 answer, API keys outside Red Hat, and username/password
+* fix: one-line `+.netrc+` entries and `+credentials.toml+` for all platforms
 * fix(ci): bump a2ml/k9-validate-action pins to canonical (#11)
 * fix(ci): sync hypatia-scan.yml to canonical (#10)
 * fix(ci): adopt canonical hypatia-scan.yml (#9)

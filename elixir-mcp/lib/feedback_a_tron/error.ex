@@ -62,6 +62,12 @@ defmodule FeedbackATron.Error do
     defexception [:platform, :status, :body, :message]
 
     @impl true
+    # No status: the platform's own command-line tool failed, and body is what
+    # it said.
+    def message(%{platform: platform, status: nil, body: body}) do
+      "#{platform} did not accept the report: #{body}"
+    end
+
     def message(%{platform: platform, status: status}) do
       "Platform #{platform} returned HTTP #{status}"
     end

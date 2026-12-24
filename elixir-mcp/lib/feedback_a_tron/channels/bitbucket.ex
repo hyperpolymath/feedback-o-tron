@@ -20,6 +20,9 @@ defmodule FeedbackATron.Channels.Bitbucket do
   end
 
   @impl true
+  def fixed_fields(_opts), do: [{"kind", "enhancement"}, {"priority", "major"}]
+
+  @impl true
   def submit(issue, cred, _opts) do
     url = "https://api.bitbucket.org/2.0/repositories/#{issue.repo}/issues"
 

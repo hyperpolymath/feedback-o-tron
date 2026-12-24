@@ -26,7 +26,7 @@ defmodule FeedbackATron.MCP.Tools.SubmitFeedback do
     """
     Submit feedback, bug reports, or proposals to configured platforms.
 
-    Supports GitHub, GitLab, Bitbucket, Codeberg, and email.
+    Supports GitHub, GitLab, Bitbucket, Codeberg and Bugzilla.
     Can submit to multiple platforms simultaneously.
     Includes deduplication to avoid creating duplicate issues.
 
@@ -64,7 +64,7 @@ defmodule FeedbackATron.MCP.Tools.SubmitFeedback do
           type: "array",
           items: %{
             type: "string",
-            enum: ["github", "gitlab", "bitbucket", "codeberg", "bugzilla", "email"]
+            enum: ["github", "gitlab", "bitbucket", "codeberg", "bugzilla"]
           },
           description: "Platforms to submit to (default: github)"
         },
@@ -144,7 +144,7 @@ defmodule FeedbackATron.MCP.Tools.SubmitFeedback do
           }
 
         {:error, %{platform: platform, error: error}} ->
-          %{platform: platform, status: "error", error: inspect(error)}
+          %{platform: platform, status: "error", error: Params.error_text(error)}
 
         {:error, {:duplicate_found, similar}} ->
           %{status: "skipped", reason: "duplicate", similar_issues: similar}

@@ -42,6 +42,9 @@ defmodule FeedbackATron.Channels.Discourse do
   end
 
   @impl true
+  def destination(cred), do: FeedbackATron.Channel.location(cred.base_url)
+
+  @impl true
   def submit(issue, cred, opts) do
     base_url = String.trim_trailing(cred.base_url, "/")
     category_id = opts[:category_id] || cred[:default_category_id]

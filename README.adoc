@@ -30,6 +30,49 @@ Feedback should be **fluid for the sender and shaped for the receiver**.
 * **Foundational sorting** — deduplication plus text similarity means recurring themes are recognized as recurring patterns, while one-offs are treated as one-offs.
 
 
+== What works on which platform
+
+As of 2026-12-24. A platform moves up only on evidence: a real report that somebody can open, or a test that completes a send against a fake server or program.
+
+[cols="2,2,4",options="header"]
+|===
+|Platform |Proven |Evidence
+
+|Bugzilla
+|For real, once
+|Two bugs filed to Red Hat Bugzilla on 2026-02-07 (link:https://bugzilla.redhat.com/show_bug.cgi?id=2437503[2437503], link:https://bugzilla.redhat.com/show_bug.cgi?id=2437504[2437504]). The code has changed since; the current version is proven on a fake only.
+
+|GitHub
+|On a fake
+|A stand-in for the `gh` program
+
+|GitLab
+|On a fake
+|A stand-in for the `glab` program
+
+|Bitbucket, Codeberg, Discord, Discourse, Jira, Matrix, SourceHut
+|On a fake
+|A stand-in for the platform's web interface
+
+|Mailman
+|On a fake
+|A mail server on this machine, over TLS, and a stand-in for its web interface
+
+|NNTP (Usenet)
+|On a fake
+|A news server on this machine, over TLS
+
+|Email
+|Not built
+|Refused with "not built yet". Use Mailman, which sends mail to an address you configure.
+
+|Reddit
+|Not built
+|Refused with "not built yet". There is no way to name the subreddit.
+|===
+
+"On a fake" means the tool does what this project believes the platform wants. The platform itself has not confirmed it.
+
 == Consent boundary
 
 [IMPORTANT]
@@ -201,8 +244,8 @@ That's it. Everything else is automatic.
 
 * Sends bug reports to platforms you configure
 * Uses API tokens you provide (environment variables first; it also reads `~/.netrc` and `~/.config/feedback-a-tron/credentials.toml` if present — see the note below)
-* Logs all operations locally (JSON-lines audit trail)
-* Deduplicates to prevent submitting the same bug twice
+* Logs all operations locally, in `~/.local/state/feedback-a-tron`, readable by you only. Titles and destinations are recorded; report bodies are not, only their SHA-256 and size
+* Deduplicates to prevent submitting the same bug to the same place twice
 
 **What feedback-o-tron does NOT do:**
 
@@ -251,7 +294,7 @@ Tell your AI: "Remove feedback-o-tron from my system"
 |The token is expired or lacks scopes. For GitHub, `gh auth login` and let the CLI hold the token. If it still 401s, check for a stale token in the environment first: a `GITHUB_TOKEN` or `GH_TOKEN` exported in your shell wins over the gh CLI, so `gh auth login` can succeed while an old environment variable keeps being sent. `test -n "$GITHUB_TOKEN" && echo set` to check whether one is set (never print the value itself), `unset GITHUB_TOKEN` to stop sending it.
 
 |"duplicate detected"
-|The deduplicator found an existing report. Read it first; if it is genuinely different, change the title so it is.
+|You already sent this report, or one with a very similar title, to the same repository on the same platform. Read that one first; if yours is genuinely different, add `--skip-dedupe`.
 |===
 
 [[manual-installation]]
@@ -275,7 +318,7 @@ Payload validation is stated twice, deliberately: an **Idris2-verified contract 
 [discrete]
 ==== Key Features
 
-* **Multi-platform submission**: 14 channel adapters (GitHub, GitLab, Bitbucket, Codeberg, Bugzilla, Email, Discord, Discourse, Jira, Mailman, Matrix, NNTP, Reddit, SourceHut). Validated with real filings: Bugzilla. The rest are implemented and mock-tested, not yet proven with live filings — treat them as experimental until receipted.
+* **Multi-platform submission**: 14 channel adapters (GitHub, GitLab, Bitbucket, Codeberg, Bugzilla, Email, Discord, Discourse, Jira, Mailman, Matrix, NNTP, Reddit, SourceHut). Validated with real filings: Bugzilla. The rest are implemented and mock-tested, not yet proven with live filings — treat them as experimental until receipted. Email and Reddit are not built and are refused. See "What works on which platform" above.
 * **Bugzilla REST API**: Full support for product/component/version targeting
 * **Synthesis Engine**: shapes raw feedback to the receiver's own issue-form template (research → synthesize → submit loop, agent-in-the-loop)
 * **Deduplication**: Prevents duplicate submissions using fuzzy matching (Levenshtein distance); successful submissions are recorded so recurring themes are recognized as recurring
@@ -592,13 +635,13 @@ Could in future leverage modules from the https://github.com/hyperpolymath/prove
 * **SafeJSON**: Type-safe JSON parsing with schema validation
 * **SafeURL**: URL parsing with format guarantees
 
-Integration architecture (target — the Zig bridge is currently a stub):
+Integration architecture (target — the Zig library builds, but nothing calls it yet):
 
 [source]
 ----
 Idris2 (Formal Specifications → Proofs)   [Contract.idr: real, today]
    ↓
-Zig FFI (C ABI Bridge)                    [stub, follow-up]
+Zig FFI (C ABI Bridge)                    [built, not used]
    ↓
 Elixir/BEAM (Runtime)                     [FormValidator mirrors the spec, today]
 ----
@@ -650,7 +693,7 @@ See link:TOPOLOGY.md[TOPOLOGY.md] for a visual architecture map and completion d
 │  Idris2 contract spec (src/abi/FeedbackOTron/Contract.idr)  │
 │  - Issue-form validation rules, machine-checked proofs     │
 │  - Enforced at runtime by Elixir FormValidator             │
-│  - Zig FFI bridge = stub (full FFI enforcement follow-up)  │
+│  - Zig FFI bridge builds, not used (enforcement: later)    │
 └─────────────────────────────────────────────────────────────┘
 ----
 

@@ -86,7 +86,8 @@ defmodule FeedbackATron.PlatformIntegrationTest do
       assert :ok =
                FeedbackATron.Channels.Bugzilla.validate_creds(%{
                  username: "user",
-                 password: "pass"
+                 password: "pass",
+                 base_url: "https://bugzilla.example.org"
                })
 
       assert {:error, _} = FeedbackATron.Channels.Bugzilla.validate_creds(%{})
