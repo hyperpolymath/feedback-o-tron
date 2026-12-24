@@ -106,11 +106,11 @@ Code is licensed under MPL-2.0; prose and documentation under CC-BY-SA-4.0. See 
 Everything below is the full detail, collapsed so this page stays readable. Open only the box you need.
 
 [[ai-install]]
-++++
-<details>
-<summary><strong>AI-Assisted Installation (Recommended) — full guide, privacy notice, uninstall, install troubleshooting</strong></summary>
-++++
+.AI-Assisted Installation (Recommended) — full guide, privacy notice, uninstall, install troubleshooting
+[%collapsible]
+======
 
+[discrete]
 ==== Just Say It
 
 **You don't need to read this README.** Just say this to any AI assistant:
@@ -133,6 +133,7 @@ The AI handles:
 * Running a verification test
 * Showing you how to use it
 
+[discrete]
 ==== Other Ways to Say It
 
 If your AI already knows about feedback-o-tron (e.g. it can search the web), shorter versions work:
@@ -146,6 +147,7 @@ If it doesn't know the project, just include the URL:
 * "Set up https://github.com/hyperpolymath/feedback-o-tron on my machine"
 * "I want automated bug filing -- install from https://github.com/hyperpolymath/feedback-o-tron"
 
+[discrete]
 ==== What You'll Be Asked
 
 Your AI will ask you:
@@ -156,6 +158,7 @@ Your AI will ask you:
 
 That's it. Everything else is automatic.
 
+[discrete]
 ==== Privacy & Security Notice
 
 [IMPORTANT]
@@ -178,6 +181,7 @@ NOTE: File-based credentials are read if you have them (`~/.netrc`, `~/.config/f
 **You control everything:** which platforms, dry-run mode, full audit trail, uninstall anytime.
 ====
 
+[discrete]
 ==== After Install
 
 Once your AI finishes, you can:
@@ -194,10 +198,12 @@ feedback-o-tron submit --repo "test" --title "Test" --body "Test" --dry-run
 # "File a bug about the crash in maliit-keyboard on Fedora Bugzilla"
 ----
 
+[discrete]
 ==== Uninstall
 
 Tell your AI: "Remove feedback-o-tron from my system"
 
+[discrete]
 ==== Troubleshooting
 
 [cols="1,3"]
@@ -219,14 +225,11 @@ For manual installation without AI assistance, see the <<manual-quick-start,Manu
 
 '''
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Overview and key features</strong></summary>
-++++
+.Overview and key features
+[%collapsible]
+======
 
 feedback-o-tron lets AI agents draft and research bug reports across multiple platforms, and lets a human file them after explicit terminal consent. No agent-facing door sends on its own. Validated on 2026-02-07 with 2 real bugs filed to Fedora Bugzilla:
 
@@ -235,6 +238,7 @@ feedback-o-tron lets AI agents draft and research bug reports across multiple pl
 
 Payload validation is stated twice, deliberately: an **Idris2-verified contract spec** (`src/abi/FeedbackOTron/Contract.idr`) defines the issue-form rules with machine-checked proofs, and `FeedbackATron.Synthesis.FormValidator` enforces the *same* rules as the **Elixir runtime validation boundary**. See link:PROOF-NEEDS.md[PROOF-NEEDS.md] for what remains (full FFI enforcement is follow-up work).
 
+[discrete]
 ==== Key Features
 
 * **Multi-platform submission**: 14 channel adapters (GitHub, GitLab, Bitbucket, Codeberg, Bugzilla, Email, Discord, Discourse, Jira, Mailman, Matrix, NNTP, Reddit, SourceHut). Validated with real filings: Bugzilla. The rest are implemented and mock-tested, not yet proven with live filings — treat them as experimental until receipted.
@@ -249,15 +253,13 @@ Payload validation is stated twice, deliberately: an **Idris2-verified contract 
 
 [[quick-start-ai-agents]]
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Quick Start for AI Agents — zero-knowledge setup prompt</strong></summary>
-++++
+.Quick Start for AI Agents — zero-knowledge setup prompt
+[%collapsible]
+======
 
+[discrete]
 ==== Zero-Knowledge Setup Prompt
 
 Copy-paste this prompt to **any LLM or SLM** (Claude, ChatGPT, Gemini, local models) to automatically configure feedback-o-tron:
@@ -294,14 +296,11 @@ The AI agent will read this prompt and execute all setup steps automatically.
 
 Manual installation is in the short front section above.
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Validation Status (2026-02-07)</strong></summary>
-++++
+.Validation Status (2026-02-07)
+[%collapsible]
+======
 
 **v1.0.0 core validated in the real world** — the submission core works end-to-end; other parts of the system are newer or still in progress (see link:TOPOLOGY.md[TOPOLOGY.md] for the honest per-component dashboard).
 
@@ -331,15 +330,13 @@ Validated on 2026-02-07:
 * TCP mode available (line-delimited JSON-RPC), off by default; enable with `FEEDBACK_A_TRON_MCP_TCP=1`, port 7979 (`FEEDBACK_A_TRON_MCP_TCP_PORT`), loopback only
 * Systemd service files included for daemon mode
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Usage — CLI, Elixir library, and the three MCP tools</strong></summary>
-++++
+.Usage — CLI, Elixir library, and the three MCP tools
+[%collapsible]
+======
 
+[discrete]
 ==== As Standalone CLI
 
 [source,bash]
@@ -384,6 +381,7 @@ Validated on 2026-02-07:
 ./feedback-o-tron --help
 ----
 
+[discrete]
 ==== As Elixir Library
 
 [source,elixir]
@@ -415,6 +413,7 @@ FeedbackATron.Deduplicator.check(%{title: "...", body: "..."})
 ----
 
 [[mcp-tools]]
+[discrete]
 ==== As MCP Tools (Claude Code)
 
 The MCP server exposes **three** feedback tools, designed as an interactive loop:
@@ -497,14 +496,11 @@ the host's own settings file):
 }
 ----
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Running the engine — MCP and HTTP intake doors</strong></summary>
-++++
+.Running the engine — MCP and HTTP intake doors
+[%collapsible]
+======
 
 One command runs everything in one OS process:
 
@@ -534,19 +530,17 @@ whole payload — every field, exactly as it will be sent — and waits. If
 stdin is not a terminal it refuses and exits 3. There is no `--yes`; use
 `--dry-run` to preview.
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Formal Specification with Idris2</strong></summary>
-++++
+.Formal Specification with Idris2
+[%collapsible]
+======
 
 feedback-o-tron ships an **Idris2-verified contract spec** (`src/abi/FeedbackOTron/Contract.idr`) paired with an **Elixir runtime validation boundary** (`FeedbackATron.Synthesis.FormValidator`). The Idris2 module states the issue-form validation rules once, totally (`%default total`, no `believe_me`, no `postulate`), and proves that `validate` enforces them — completeness (every required field answered), no unknown answer keys, dropdown answers constrained to declared options, and answers-preserved. Its `ValidPayload` type has a private constructor, so the only way to obtain one is through `validate`. The Elixir module enforces the same rules at runtime on every template-shaped submission.
 
 NOTE: The original template ABI files (Types.idr, Layout.idr, Foreign.idr) were removed on 2026-03-29 as they contained only scaffolding. `Contract.idr` replaced them with a real, proof-carrying spec. What does **not** exist yet: FFI-level enforcement — the Zig FFI bridge remains a stub, and the Elixir core does not call into Idris2-compiled code. The contract is a spec the runtime mirrors, not a boundary the payload physically crosses. See link:PROOF-NEEDS.md[PROOF-NEEDS.md] for status.
 
+[discrete]
 ==== Planned Proofs (beyond Contract.idr)
 
 * **Deduplication correctness**: Prove the deduplicator never drops unique entries
@@ -554,6 +548,7 @@ NOTE: The original template ABI files (Types.idr, Layout.idr, Foreign.idr) were 
 * **Memory layout**: Dependent type proofs for ABI layout correctness
 * **Rate limiting fairness**: Prove rate limiting does not permanently block legitimate users
 
+[discrete]
 ==== Integration with Proven Repo
 
 Could in future leverage modules from the https://github.com/hyperpolymath/proven[proven] repo, which is partly proven and honestly labelled: some properties are machine-checked, many files still owe proofs, and it is not a fully verified library:
@@ -576,14 +571,11 @@ Elixir/BEAM (Runtime)                     [FormValidator mirrors the spec, today
 
 Full FFI enforcement would make the contract a boundary the payload physically crosses, rather than a spec the runtime mirrors.
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Architecture</strong></summary>
-++++
+.Architecture
+[%collapsible]
+======
 
 See link:TOPOLOGY.md[TOPOLOGY.md] for a visual architecture map and completion dashboard.
 
@@ -628,15 +620,13 @@ See link:TOPOLOGY.md[TOPOLOGY.md] for a visual architecture map and completion d
 └─────────────────────────────────────────────────────────────┘
 ----
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Setup for Different LLMs</strong></summary>
-++++
+.Setup for Different LLMs
+[%collapsible]
+======
 
+[discrete]
 ==== Claude Code (Anthropic)
 
 1. Register the server:
@@ -651,6 +641,7 @@ claude mcp add feedback-o-tron \
 2. Restart Claude Code
 3. Use the tools: `research_feedback` → `synthesize_feedback` → `submit_feedback` (see <<mcp-tools>>)
 
+[discrete]
 ==== ChatGPT / GPT-4 (OpenAI)
 
 Use as CLI tool with GPT Code Interpreter or via API:
@@ -663,6 +654,7 @@ Use as CLI tool with GPT Code Interpreter or via API:
 
 Or integrate via API wrapper.
 
+[discrete]
 ==== Gemini (Google)
 
 Use as CLI tool:
@@ -673,6 +665,7 @@ Use as CLI tool:
 ./feedback-o-tron submit --repo "..." --title "..." --body "..." --platform bugzilla --component "..." --version "..."
 ----
 
+[discrete]
 ==== Local SLMs (Ollama, LM Studio, etc.)
 
 1. Install feedback-o-tron as escript
@@ -702,15 +695,13 @@ Example function definition:
 }
 ----
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Troubleshooting</strong></summary>
-++++
+.Troubleshooting
+[%collapsible]
+======
 
+[discrete]
 ==== Build Errors
 
 **Error**: `Could not generate escript, module Elixir.FeedbackATron.CLI could not be loaded`
@@ -723,6 +714,7 @@ Example function definition:
 * **Cause**: Mix module not available in compiled escript
 * **Fix**: Use `Application.get_env(:feedback_a_tron, :env)` instead
 
+[discrete]
 ==== Credential Issues
 
 **Error**: `{:error, :no_credentials}`
@@ -743,6 +735,7 @@ curl -H "Authorization: Bearer $BUGZILLA_API_KEY" \
   https://bugzilla.redhat.com/rest/bug/2437503
 ----
 
+[discrete]
 ==== Platform-Specific Errors
 
 **Bugzilla**: `There is no component named 'X' in the 'Y' product`
@@ -754,6 +747,7 @@ curl -H "Authorization: Bearer $BUGZILLA_API_KEY" \
 
 * **Fix**: Wait for the rate limit reset. Do not rotate credentials to get around a rate limit; that evades a platform control and can get accounts suspended.
 
+[discrete]
 ==== Deduplication
 
 **Error**: `binary_part` out of range
@@ -761,14 +755,11 @@ curl -H "Authorization: Bearer $BUGZILLA_API_KEY" \
 * **Fixed in v1.0.0**: Body normalization now happens before slicing
 * Upgrade to latest version
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Network Verification</strong></summary>
-++++
+.Network Verification
+[%collapsible]
+======
 
 Before and after submission, FeedbackOTron verifies:
 
@@ -784,15 +775,13 @@ Before and after submission, FeedbackOTron verifies:
 | BGP origin | Detect route hijacking
 |===
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Configuration — credentials and platform options</strong></summary>
-++++
+.Configuration — credentials and platform options
+[%collapsible]
+======
 
+[discrete]
 ==== Credentials
 
 Environment variables (recommended):
@@ -830,6 +819,7 @@ export FEEDBACK_EMAIL_TO=bugs@example.com
 * `~/.config/gh/hosts.yml` (GitHub)
 * `~/.config/glab-cli/config.yml` (GitLab)
 
+[discrete]
 ==== Platform-Specific Options
 
 **Bugzilla:**
@@ -854,15 +844,13 @@ Default values:
 * OS: "Linux"
 * Platform: "x86_64"
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Testing</strong></summary>
-++++
+.Testing
+[%collapsible]
+======
 
+[discrete]
 ==== Unit Tests
 
 [source,bash]
@@ -878,6 +866,7 @@ mix test
 * Credentials: Environment variables, CLI config loading
 * Audit log: Event recording, JSON-lines format
 
+[discrete]
 ==== Integration Tests
 
 **Dry-run mode** (no actual submission):
@@ -898,6 +887,7 @@ Expected output:
   [DRY RUN] github: Would submit
 ----
 
+[discrete]
 ==== Real-World Validation
 
 **Production bugs filed (2026-02-07):**
@@ -922,15 +912,13 @@ Both bugs demonstrate end-to-end workflow:
 * Received bug IDs and URLs
 * Audit logs recorded all operations
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Future Enhancements</strong></summary>
-++++
+.Future Enhancements
+[%collapsible]
+======
 
+[discrete]
 ==== Proven Repo Integration
 
 The https://github.com/hyperpolymath/proven[proven] repository contains Idris2 modules at varying proof maturity (partly proven, with owed theorems) that could in future enhance feedback-o-tron:
@@ -974,14 +962,11 @@ parseJSON : (schema : JSONSchema) -> String -> Either ParseError (JSONValue sche
 * Mathematical verification of deduplication algorithms
 * Fair, limit-respecting credential handling
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Mirrors</strong></summary>
-++++
+.Mirrors
+[%collapsible]
+======
 
 GitHub is the only verified canonical home. Earlier revisions listed GitLab, Bitbucket, and Codeberg mirrors; public checks on 2026-12-24 found Bitbucket and Codeberg returning 404 and GitLab redirecting to sign-in (unverifiable), so those claims are removed until a mirror is receipted.
 
@@ -992,25 +977,19 @@ GitHub is the only verified canonical home. Earlier revisions listed GitLab, Bit
 | GitHub (primary, canonical) | {url-github}
 |===
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>Contributing</strong></summary>
-++++
+.Contributing
+[%collapsible]
+======
 
 See link:.github/CONTRIBUTING.md[.github/CONTRIBUTING.md].
 
-++++
-</details>
-++++
+======
 
-++++
-<details>
-<summary><strong>OPSM Link</strong></summary>
-++++
+.OPSM Link
+[%collapsible]
+======
 
 [source]
 ----
@@ -1023,7 +1002,5 @@ feedback-o-tron (feedback capture for OPSM, opt-in only)
 
 OPSM is named here as the intended consumer of opt-in feedback capture. No OPSM integration code ships in this repo today: nothing is sent to OPSM, and any future link must preserve the same human-consent boundary as every other door. If that changes, this section must name the exact interface and receipt it.
 
-++++
-</details>
-++++
+======
 
