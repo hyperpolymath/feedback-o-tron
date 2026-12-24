@@ -1,0 +1,41 @@
+;; SPDX-License-Identifier: MPL-2.0
+;; SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
+;;
+;; feedback-o-tron chora deed, authored 2026-12-24 from CLADE.a2ml,
+;; META.a2ml and ECOSYSTEM.a2ml. Those .a2ml records stay live until
+;; their family migrates; this deed does not replace them yet, and it
+;; carries no (contractiles ...) attestation clause because the
+;; declaration and reality deeds that clause names do not exist yet.
+(repo-deed
+  :schema-version "1.0.0"
+  :canonical-name "feedback-o-tron"
+  :repo-uuid #u8"gv-clade-index:github.com/hyperpolymath/feedback-o-tron"
+  :beholding-chora #u8"chora:estate/github.com/hyperpolymath"
+  (identity :owner "hyperpolymath" :primary-forge github :prefixed-name "ap-feedback-o-tron")
+  (clade (placement :scheme clade-12 :category ap :primary #t))
+  (forges
+    :github "hyperpolymath/feedback-o-tron"
+    :gitlab "hyperpolymath/feedback-o-tron"
+    :bitbucket "hyperpolymath/feedback-o-tron")
+  (lineage
+    :type standalone
+    :parent "Feedback collection and management"
+    :born "2026-03-16")
+  (front-doors :human "README.adoc" :agent "0-AI-MANIFEST.a2ml")
+  (status
+    :phase active
+    :since "2026-03-16"
+    :present #t
+    :aliases ()
+    :merged-into ""
+    :superseded-by ""
+    :successors ()
+    :ended ""
+    (history
+      (entry :phase active :since "2026-03-16" :note "backfilled default — correct if the true phase differs")))
+  (ecosystem
+    :project "feedback-o-tron"
+    :ecosystem "hyperpolymath"
+    :position-type "component"
+    :purpose "Agent-drafted, human-consented multi-platform bug reporting: AI doors draft and research, only a human at a terminal can send."
+    :coordination standards))

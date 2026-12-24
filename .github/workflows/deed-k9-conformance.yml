@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MPL-2.0
+# SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
+#
+# Canonical DEED and K9 conformance lanes from metadatastician/standards,
+# advisory first: findings are ::warning:: annotations and the lanes pass.
+# The enforce flip (advisory: false) is the owner's decision per repository
+# once the grids are green. L3 signature verification is not certified by
+# these lanes. See standards docs/CONTRACTILE-DESCRIPTILE-VALIDATION.adoc.
+name: Deed and K9 Conformance
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deed-conformance:
+    name: Deed conformance (advisory)
+    permissions:
+      contents: read
+    uses: metadatastician/standards/.github/workflows/deed-conformance.yml@e221196faffed8463cb7361fd33feba47f3cec2b
+    with:
+      require-files: true
+      advisory: true
+  k9-conformance:
+    name: K9 conformance (advisory)
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: metadatastician/standards/.github/workflows/k9-conformance.yml@e221196faffed8463cb7361fd33feba47f3cec2b
+    with:
+      require-files: true
+      advisory: true
