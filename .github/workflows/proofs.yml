@@ -88,7 +88,7 @@ jobs:
       - name: Install Zig
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/zig.tar.xz \
+          curl -fsSL --proto '=https' --proto-redir '=https' -o /tmp/zig.tar.xz \
             "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz"
           echo "${ZIG_SHA256}  /tmp/zig.tar.xz" | sha256sum -c -
           mkdir -p "$HOME/zig"

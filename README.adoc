@@ -693,7 +693,7 @@ See link:TOPOLOGY.md[TOPOLOGY.md] for a visual architecture map and completion d
 │  Idris2 contract spec (src/abi/FeedbackOTron/Contract.idr)  │
 │  - Issue-form validation rules, machine-checked proofs     │
 │  - Enforced at runtime by Elixir FormValidator             │
-│  - Zig FFI bridge builds, not used (enforcement: later)     │
+│  - Zig FFI bridge builds, not used (enforcement: later)    │
 └─────────────────────────────────────────────────────────────┘
 ----
 
