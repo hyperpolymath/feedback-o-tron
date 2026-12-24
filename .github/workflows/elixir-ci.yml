@@ -105,7 +105,7 @@ jobs:
             cat /tmp/format-check.txt >> /tmp/format.diff
             python3 - <<'PY'
           text = open("/tmp/format.diff", errors="replace").read()[-20000:]
-          print("::error::Formatting diff:\n" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+          print("::error::Formatting diff: " + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
           PY
             exit 1
           fi
