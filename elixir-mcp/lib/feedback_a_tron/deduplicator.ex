@@ -191,11 +191,16 @@ defmodule FeedbackATron.Deduplicator do
   defp same_place?(record, place) do
     Enum.all?(place, fn {key, wanted} ->
       known = Map.get(record, key)
-      is_nil(wanted) or is_nil(known) or normalize_place(known) == normalize_place(wanted)
+      is_nil(wanted) or is_nil(known) or same?(key, known, wanted)
     end)
   end
 
-  defp normalize_place(value), do: value |> to_string() |> String.trim() |> String.downcase()
+  # Forges ignore case in owner/repo. Room ids, list ids and paths do not, and
+  # Channel.location/1 has already dealt with host names.
+  defp same?(:repo, known, wanted), do: normalize_repo(known) == normalize_repo(wanted)
+  defp same?(_key, known, wanted), do: known == wanted
+
+  defp normalize_repo(repo), do: repo |> to_string() |> String.trim() |> String.downcase()
 
   defp remember_in_ets(%{hash: hash, platform: platform} = submission) do
     existing =

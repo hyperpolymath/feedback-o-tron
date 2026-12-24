@@ -102,7 +102,8 @@ defmodule FeedbackATron.Channel do
   def location(url) do
     uri = URI.parse(url)
     port = if uri.port in [nil, 443], do: "", else: ":#{uri.port}"
-    String.trim_trailing("#{uri.host}#{port}#{uri.path}", "/")
+    # Host names ignore case; paths do not.
+    String.trim_trailing("#{String.downcase(uri.host || "")}#{port}#{uri.path}", "/")
   end
 
   @doc "The `c:fixed_fields/1` of `platform`, or `[]`."
