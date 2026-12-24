@@ -19,7 +19,7 @@ GitHub wiki is a mirror of `wiki/` in this repository, synced by
 the Wiki mirror workflow on pushes to main that touch `wiki/`;
 edit `wiki/`, never the mirror.
 
-## Five workflows that never start
+## Workflows that never start
 
 Found on 24/12/2026. These fail before any job begins, so they do **not**
 appear in the list of checks on a commit or pull request, which can look all
@@ -28,16 +28,23 @@ green. Look at the Actions tab as well, or list the runs that ended in
 
 | Workflow | Failing since | Likely cause | To repair |
 |---|---|---|---|
-| Secret Scanner | 24/12/2026 04:27 UTC (#134) | Passes `GITHUB_TOKEN` as a secret, which the shared workflow does not declare | Remove the `secrets:` block of the `scan` job |
 | Governance | October 2026 | Calls `hyperpolymath/standards`; the callers that work use `metadatastician/standards` | Change the owner |
 | Scorecard | October 2026 | The same | Change the owner |
 | Hypatia | about November 2026 | The same, and passes secrets the shared workflow does not declare | Change the owner; pass only declared secrets |
 | Mirror | last success 13/08/2026 | The same as Hypatia | **Leave off** until the owner says yes: once it starts, it pushes to other forges |
 
 The causes are read from the files and the dates; GitHub's own error messages
-have not been seen. Secret Scanner comes first. While it is down, gitleaks and
-TruffleHog do not run; GitGuardian does. The repair is proven when the workflow
-starts on its pull request and the same tools catch a planted fake secret.
+have not been seen.
+
+Secret Scanner was a fifth, down from 24/12/2026 04:27 UTC until it was
+repaired the same day. #134 passed it a secret the shared workflow does not
+declare, and moved it back to a version whose jobs fail during setup.
+
+On every push to `main` it scans the whole history and reports three findings:
+an example in the documentation of `plug_crypto`, once in each of two old
+commits, and a made-up token in an old version of `audit_log_test.exs`. None is
+a real secret. The owner decides whether to exempt those three; until then the
+`scan / gitleaks` check is red on `main`, and green on pull requests.
 
 ## Other items
 
