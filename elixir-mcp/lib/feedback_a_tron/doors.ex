@@ -94,6 +94,8 @@ defmodule FeedbackATron.Doors do
   @spec start_supervisor(config(), [Supervisor.child_spec() | {module(), term()}], keyword()) ::
           {:ok, pid(), 1..65535 | nil} | {:error, term()}
   def start_supervisor(config, core_children, opts \\ []) do
+    opts = Keyword.put_new(opts, :strategy, :one_for_one)
+
     case Supervisor.start_link(core_children ++ children(config), opts) do
       {:ok, pid} ->
         {:ok, pid, if(config.http, do: config.http_port)}
@@ -213,8 +215,12 @@ defmodule FeedbackATron.Doors do
 
   defp parse_fallback(value, _port) do
     case String.downcase(String.trim(value)) do
-      "none" -> nil
-      "0" -> nil
+      "none" ->
+        nil
+
+      "0" ->
+        nil
+
       _ ->
         case Integer.parse(String.trim(value)) do
           {port, ""} when port in 1..65535 -> port
