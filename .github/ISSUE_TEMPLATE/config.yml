@@ -1,2 +1,11 @@
 # SPDX-License-Identifier: MPL-2.0
-blank_issues_enabled: true
+# Repo-local chooser. blank_issues_enabled matches the org default
+# (hyperpolymath/.github): structured forms or Discussions, no blank issues.
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 Discussions (questions, ideas, show-and-tell)
+    url: https://github.com/hyperpolymath/feedback-o-tron/discussions
+    about: For open-ended questions and conversations, please use Discussions rather than opening an issue.
+  - name: 🔒 Report a security vulnerability (private)
+    url: https://github.com/hyperpolymath/feedback-o-tron/security/policy
+    about: Do NOT open a public issue for security problems. Follow SECURITY.md.
