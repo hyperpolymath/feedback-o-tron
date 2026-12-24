@@ -201,8 +201,8 @@ That's it. Everything else is automatic.
 
 * Sends bug reports to platforms you configure
 * Uses API tokens you provide (environment variables first; it also reads `~/.netrc` and `~/.config/feedback-a-tron/credentials.toml` if present — see the note below)
-* Logs all operations locally (JSON-lines audit trail)
-* Deduplicates to prevent submitting the same bug twice
+* Logs all operations locally, in `~/.local/state/feedback-a-tron`, readable by you only. Titles and destinations are recorded; report bodies are not, only their SHA-256 and size
+* Deduplicates to prevent submitting the same bug to the same place twice
 
 **What feedback-o-tron does NOT do:**
 
@@ -251,7 +251,7 @@ Tell your AI: "Remove feedback-o-tron from my system"
 |The token is expired or lacks scopes. For GitHub, `gh auth login` and let the CLI hold the token. If it still 401s, check for a stale token in the environment first: a `GITHUB_TOKEN` or `GH_TOKEN` exported in your shell wins over the gh CLI, so `gh auth login` can succeed while an old environment variable keeps being sent. `test -n "$GITHUB_TOKEN" && echo set` to check whether one is set (never print the value itself), `unset GITHUB_TOKEN` to stop sending it.
 
 |"duplicate detected"
-|The deduplicator found an existing report. Read it first; if it is genuinely different, change the title so it is.
+|You already sent this report, or one with a very similar title, to the same repository on the same platform. Read that one first; if yours is genuinely different, add `--skip-dedupe`.
 |===
 
 [[manual-installation]]
@@ -275,7 +275,7 @@ Payload validation is stated twice, deliberately: an **Idris2-verified contract 
 [discrete]
 ==== Key Features
 
-* **Multi-platform submission**: 14 channel adapters (GitHub, GitLab, Bitbucket, Codeberg, Bugzilla, Email, Discord, Discourse, Jira, Mailman, Matrix, NNTP, Reddit, SourceHut). Validated with real filings: Bugzilla. The rest are implemented and mock-tested, not yet proven with live filings — treat them as experimental until receipted.
+* **Multi-platform submission**: 14 channel adapters (GitHub, GitLab, Bitbucket, Codeberg, Bugzilla, Email, Discord, Discourse, Jira, Mailman, Matrix, NNTP, Reddit, SourceHut). Validated with real filings: Bugzilla. The rest are implemented and mock-tested, not yet proven with live filings — treat them as experimental until receipted. Two cannot send yet: Email is not implemented (use Mailman), and Reddit needs a subreddit that the command line cannot pass.
 * **Bugzilla REST API**: Full support for product/component/version targeting
 * **Synthesis Engine**: shapes raw feedback to the receiver's own issue-form template (research → synthesize → submit loop, agent-in-the-loop)
 * **Deduplication**: Prevents duplicate submissions using fuzzy matching (Levenshtein distance); successful submissions are recorded so recurring themes are recognized as recurring

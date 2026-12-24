@@ -19,7 +19,10 @@ GitHub wiki is a mirror of `wiki/` in this repository, synced by
 the Wiki mirror workflow on pushes to main that touch `wiki/`;
 edit `wiki/`, never the mirror.
 
-Open items: SonarCloud project/token/Automatic Analysis (owner);
+Open items: a draft made at the MCP or HTTP door is not kept, so a person
+has to retype it to send it; the forge is not searched for duplicates before
+a CLI send; the consent preview names the platform but not the configured
+server; `ffi/zig` does not build; SonarCloud project/token/Automatic Analysis (owner);
 FileStore keep-or-remove; credential round-robin keep-or-remove;
 required status checks (settings); cicd-squabbler + `CI / gate` attach
 (actions.lock route + gate profile);
