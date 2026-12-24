@@ -33,7 +33,8 @@ defmodule FeedbackATron.Channels.Mailman do
       is_nil(cred[:list_address]) and is_nil(cred[:hyperkitty_url]) ->
         {:error, "Either list_address (for SMTPS) or hyperkitty_url (for REST API) required"}
 
-      not is_nil(cred[:list_address]) and is_nil(cred[:smtp_server]) ->
+      # submit/3 uses the web interface whenever its URL is set.
+      is_nil(cred[:hyperkitty_url]) and is_nil(cred[:smtp_server]) ->
         {:error, "SMTP server required for email-based submission"}
 
       not is_nil(cred[:hyperkitty_url]) and

@@ -211,6 +211,31 @@ defmodule FeedbackATron.SendPathTest do
       assert length(requests()) == 2
     end
 
+    test "case matters in a room id and not in a repository or host name", %{title: title} do
+      sent = report(title)
+      place = &Channel.destination(:matrix, %{homeserver: &1, room_id: &2})
+      :ok = Deduplicator.record(sent, :matrix, %{}, place.("https://M.example", "!AbC:m"))
+
+      check = fn issue, server, room ->
+        Deduplicator.check(issue, :matrix, place.(server, room))
+      end
+
+      assert {:ok, :unique} = check.(sent, "https://m.example", "!abc:m")
+      assert {:duplicate, _} = check.(sent, "https://m.example", "!AbC:m")
+      assert {:duplicate, _} = check.(%{sent | repo: "O/R"}, "https://m.example", "!AbC:m")
+    end
+
+    test "Mailman needs an SMTP server only when it sends by SMTP" do
+      web = %{hyperkitty_url: "https://l.example", api_key: "k", list_address: "l@example.org"}
+      assert :ok = Channels.Mailman.validate_creds(web)
+
+      assert {:error, "SMTP server" <> _} =
+               Channels.Mailman.validate_creds(%{list_address: "l@example.org"})
+
+      fake_platforms(201, %{"url" => "https://l.example/1"})
+      assert {:ok, %{url: "https://l.example/1"}} = Channels.Mailman.submit(report("t"), web, [])
+    end
+
     test "a destination names the place and holds no secret" do
       for {platform, cred, expected} <- [
             {:github, %{token: "SECRET"}, nil},
