@@ -15,8 +15,12 @@ Dated 24/12/2026. Open PRs 0, open issues 0 at audit. Main checks were
 16/17 with push `scan / gitleaks` failing while PR scans were green;
 diagnosis packeted, not claimed clean.
 
+GitHub wiki is a mirror of `wiki/` in this repository, synced by
+the Wiki mirror workflow on pushes to main that touch `wiki/`;
+edit `wiki/`, never the mirror.
+
 Open items: SonarCloud project/token/Automatic Analysis (owner);
 FileStore keep-or-remove; credential round-robin keep-or-remove;
 required status checks (settings); cicd-squabbler + `CI / gate` attach
 (actions.lock route + gate profile); Dialyzer continue-on-error;
-container build receipt; GitHub wiki mirror sync from `wiki/`.
+container build receipt.

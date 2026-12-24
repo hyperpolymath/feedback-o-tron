@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
+#
+# Mirror the in-repo BerryWiki (wiki/) to the GitHub wiki.
+# wiki/ is the source of truth; the GitHub wiki is a mirror, never
+# hand-edited (see wiki/Home.md). Same-repository wiki pushes work
+# with the built-in GITHUB_TOKEN at contents: write, so no PAT or
+# repository secret is needed. Prerequisites already met for this
+# repo: wiki feature enabled and a first page exists, so the
+# feedback-o-tron.wiki git repository is provisioned.
+# NOTE: this repo carries .github/workflows/actions.lock. This
+# workflow uses only actions/checkout at the already-locked SHA
+# (SonarCloud workflow precedent); never hand-edit actions.lock.
+name: Wiki mirror
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'wiki/**'
+      - '.github/workflows/wiki-mirror.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wiki-mirror
+  cancel-in-progress: false
+jobs:
+  mirror:
+    name: Mirror wiki/ to GitHub wiki
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # push to the same repository's .wiki repo
+    steps:
+      - name: Check out source of truth
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: source
+      - name: Check out GitHub wiki mirror
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: mirror
+          token: ${{ github.token }}
+      - name: Sync pages (mirror is generated, deletions propagate)
+        run: |
+          set -euo pipefail
+          # Flat pages only: GitHub wikis have no subdirectories.
+          find source/wiki -maxdepth 1 -name '*.md' -print0 | sort -z
+          rsync -a --delete --exclude='.git/' --include='*.md' --exclude='*' source/wiki/ mirror/
+          # Sidebar generated from the four-audience structure.
+          cat > mirror/_Sidebar.md <<'SIDEBAR'
+          ## feedback-o-tron wiki
+
+          * [[Home]]
+          * [[For-Users]]
+          * [[For-Platform-Maintainers]]
+          * [[For-Developers]]
+          * [[For-Theorists]]
+          * [[Glossary]]
+          * [[Status-And-Open-Items]]
+
+          Mirror of `wiki/` in the main repository. Edit there, not here.
+          SIDEBAR
+          cd mirror
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Wiki mirror already up to date; nothing to push."
+          else
+            git commit -m "Mirror wiki/ from ${GITHUB_REPOSITORY}@${GITHUB_SHA}"
+            git push
+          fi
