@@ -310,6 +310,7 @@ defmodule FeedbackATron.Synthesis.Research do
     }
   end
 
+  @spec format_error(term()) :: String.t()
   defp format_error(reason) when is_binary(reason), do: reason
   defp format_error(reason) when is_atom(reason), do: to_string(reason)
   defp format_error(reason), do: inspect(reason)

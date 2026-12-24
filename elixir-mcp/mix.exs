@@ -13,6 +13,10 @@ defmodule FeedbackATron.MixProject do
       elixir: "~> 1.17",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
+      dialyzer: [
+        plt_add_apps: [:mix, :ex_unit],
+        ignore_warnings: ".dialyzer_ignore.exs"
+      ],
       escript: escript(),
       releases: releases(),
 
@@ -67,7 +71,11 @@ defmodule FeedbackATron.MixProject do
       {:bypass, "~> 2.1", only: :test},
 
       # Docs
-      {:ex_doc, "~> 0.31", only: :dev, runtime: false}
+      {:ex_doc, "~> 0.31", only: :dev, runtime: false},
+
+      # Static analysis: `mix dialyzer` in CI. Without this dependency the
+      # Dialyzer step failed with exit code 1 and continue-on-error hid it.
+      {:dialyxir, "1.4.9", only: [:dev, :test], runtime: false}
     ]
   end
 

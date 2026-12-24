@@ -20,8 +20,9 @@ only: `-p 127.0.0.1:49722:49722`). Consent stays host-side and terminal.
 ## CI truth table
 
 Elixir matrix, Dialyzer, CodeQL, Scorecard, Hypatia, secret-scanner and
-SonarCloud workflows exist. Dialyzer currently runs
-`continue-on-error: true`, so its green is not evidence. There is no
+SonarCloud workflows exist. Dialyzer runs without
+`continue-on-error` (dialyxir is a real dependency); before that fix
+its step failed on every run while the job stayed green. There is no
 cicd-squabbler caller and no `CI / gate` yet: attaching either hits the
 estate `actions.lock` decision, and the gate also needs a required-check
 profile in proven-cicd-and-workflows. Required status checks are a

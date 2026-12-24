@@ -30,7 +30,10 @@ are kept apart. No badge is claimed from this page.
 Elixir 1.17/1.18/1.19 on OTP 27, compile warnings-as-errors, format
 check, tests, escript build and smoke, consent bypass self-test,
 Dialyzer, CodeQL, Scorecard, Hypatia, secret-scanner, SonarCloud.
-Known false-green: Dialyzer runs `continue-on-error: true`.
+Dialyzer runs without `continue-on-error` and with dialyxir as a real
+dependency; before that fix the step failed on every run (no dialyxir
+in mix.exs) while the job stayed green, so earlier Dialyzer greens
+were not evidence.
 Not attached: cicd-squabbler caller and `CI / gate` — both hit the
 estate `actions.lock` route decision, and the gate needs a
 required-check profile in `proven-cicd-and-workflows`
