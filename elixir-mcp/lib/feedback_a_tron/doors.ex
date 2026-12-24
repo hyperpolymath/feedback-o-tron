@@ -96,13 +96,30 @@ defmodule FeedbackATron.Doors do
   def start_supervisor(config, core_children, opts \\ []) do
     opts = Keyword.put_new(opts, :strategy, :one_for_one)
 
-    case Supervisor.start_link(core_children ++ children(config), opts) do
+    case start_link_trapped(core_children ++ children(config), opts) do
       {:ok, pid} ->
         {:ok, pid, if(config.http, do: config.http_port)}
 
       {:error, reason} ->
         maybe_fallback(config, core_children, opts, reason)
     end
+  end
+
+  # A failed child start exits the linked supervisor; trap so the
+  # failure arrives as {:error, reason} the caller can diagnose,
+  # instead of killing the caller (the CLI, or a test) outright.
+  defp start_link_trapped(children, opts) do
+    was_trapping = Process.flag(:trap_exit, true)
+    result = Supervisor.start_link(children, opts)
+
+    receive do
+      {:EXIT, _pid, _reason} -> :ok
+    after
+      0 -> :ok
+    end
+
+    Process.flag(:trap_exit, was_trapping)
+    result
   end
 
   defp maybe_fallback(
@@ -116,7 +133,7 @@ defmodule FeedbackATron.Doors do
       announce_fallback(ip, primary, fallback)
       fallback_config = %{config | http_port: fallback, http_fallback_port: nil}
 
-      case Supervisor.start_link(core_children ++ children(fallback_config), opts) do
+      case start_link_trapped(core_children ++ children(fallback_config), opts) do
         {:ok, pid} ->
           Application.put_env(:feedback_a_tron, :http_intake_port, fallback)
           {:ok, pid, fallback}
