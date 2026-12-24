@@ -97,9 +97,12 @@ jobs:
         # On failure, relay the formatter's own diff as an annotation so
         # the fix is readable without log access.
         run: |
-          if ! mix format --check-formatted; then
+          if ! mix format --check-formatted > /tmp/format-check.txt 2>&1; then
+            cat /tmp/format-check.txt
             mix format
-            git -C .. diff -- elixir-mcp > /tmp/format.diff || true
+            git -C .. status --porcelain > /tmp/format.diff || true
+            git -C .. diff >> /tmp/format.diff || true
+            cat /tmp/format-check.txt >> /tmp/format.diff
             python3 - <<'PY'
           text = open("/tmp/format.diff", errors="replace").read()[-20000:]
           print("::error::Formatting diff:\n" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
