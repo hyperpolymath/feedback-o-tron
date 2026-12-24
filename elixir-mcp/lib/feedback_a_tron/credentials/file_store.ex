@@ -178,12 +178,7 @@ defmodule FeedbackATron.Credentials.FileStore do
           if platform do
             cred =
               Map.put(values, "source", "config_file")
-              |> Enum.flat_map(fn {k, v} ->
-                case Map.fetch(@known_cred_keys, k) do
-                  {:ok, key} -> [{key, v}]
-                  :error -> []
-                end
-              end)
+              |> Enum.flat_map(&known_cred_entry/1)
               |> Enum.into(%{})
               |> Map.put(:source, :config_file)
 
@@ -213,6 +208,13 @@ defmodule FeedbackATron.Credentials.FileStore do
   }
 
   @known_platforms ~w(github gitlab bitbucket codeberg bugzilla email nntp discourse mailman sourcehut jira matrix discord reddit)
+
+  defp known_cred_entry({key, value}) do
+    case Map.fetch(@known_cred_keys, key) do
+      {:ok, atom_key} -> [{atom_key, value}]
+      :error -> []
+    end
+  end
 
   defp safe_to_atom(str) do
     if str in @known_platforms do
