@@ -94,7 +94,18 @@ jobs:
         run: mix compile --warnings-as-errors
       - name: Check formatting
         if: steps.detect.outputs.relevant == 'true'
-        run: mix format --check-formatted
+        # On failure, relay the formatter's own diff as an annotation so
+        # the fix is readable without log access.
+        run: |
+          if ! mix format --check-formatted; then
+            mix format
+            git -C .. diff -- elixir-mcp > /tmp/format.diff || true
+            python3 - <<'PY'
+          text = open("/tmp/format.diff", errors="replace").read()[-20000:]
+          print("::error::Formatting diff:\n" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+          PY
+            exit 1
+          fi
       - name: Run tests
         if: steps.detect.outputs.relevant == 'true'
         # Teed, so a failure can be re-emitted as an annotation below. A red
