@@ -7,7 +7,8 @@ on:
     paths:
       - 'elixir-mcp/**'
       - '.github/workflows/elixir-ci.yml'
-  # No pull_request paths-filter: Dialyzer is a REQUIRED status check, so it must
+  # No pull_request paths-filter: Dialyzer should become a required status
+  # check (owner settings act, not yet configured), so it must
   # report on every PR (a path-filtered required check deadlocks PRs that don't
   # touch its paths). The "Detect relevant changes" step gates the heavy work; the
   # non-required test matrix is gated the same way so it doesn't run on every PR.
@@ -93,7 +94,21 @@ jobs:
         run: mix compile --warnings-as-errors
       - name: Check formatting
         if: steps.detect.outputs.relevant == 'true'
-        run: mix format --check-formatted
+        # On failure, relay the formatter's own diff as an annotation so
+        # the fix is readable without log access.
+        run: |
+          if ! mix format --check-formatted > /tmp/format-check.txt 2>&1; then
+            cat /tmp/format-check.txt
+            mix format
+            git -C .. status --porcelain > /tmp/format.diff || true
+            git -C .. diff >> /tmp/format.diff || true
+            cat /tmp/format-check.txt >> /tmp/format.diff
+            python3 - <<'PY'
+          text = open("/tmp/format.diff", errors="replace").read()[-20000:]
+          print("::error::Formatting diff: " + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+          PY
+            exit 1
+          fi
       - name: Run tests
         if: steps.detect.outputs.relevant == 'true'
         # Teed, so a failure can be re-emitted as an annotation below. A red
@@ -184,7 +199,23 @@ jobs:
       - name: Install dependencies
         if: steps.detect.outputs.relevant == 'true'
         run: mix deps.get
+      # No continue-on-error: this step previously failed on every run
+      # (dialyxir was not a dependency, exit code 1) while the job stayed
+      # green. A Dialyzer failure must fail the job.
       - name: Run Dialyzer
         if: steps.detect.outputs.relevant == 'true'
-        run: mix dialyzer
-        continue-on-error: true
+        # Teed so warnings can be relayed as an annotation below; a red
+        # Dialyzer whose warnings nobody can read is a red nobody fixes.
+        run: |
+          set -o pipefail
+          mix dialyzer 2>&1 | tee dialyzer-output.txt
+      - name: Relay Dialyzer warnings to the Checks tab
+        if: failure() && steps.detect.outputs.relevant == 'true'
+        run: |
+          python3 - <<'PY'
+          text = open("dialyzer-output.txt", errors="replace").read()
+          # Warnings only: PLT build noise would eat the annotation budget.
+          start = text.rfind("Total errors:")
+          detail = text[start:start+24000] if start >= 0 else text[-24000:]
+          print("::error::" + detail.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+          PY

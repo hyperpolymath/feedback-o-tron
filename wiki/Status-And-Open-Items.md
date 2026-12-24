@@ -22,5 +22,5 @@ edit `wiki/`, never the mirror.
 Open items: SonarCloud project/token/Automatic Analysis (owner);
 FileStore keep-or-remove; credential round-robin keep-or-remove;
 required status checks (settings); cicd-squabbler + `CI / gate` attach
-(actions.lock route + gate profile); Dialyzer continue-on-error;
+(actions.lock route + gate profile);
 container build receipt.

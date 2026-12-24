@@ -310,7 +310,8 @@ defmodule FeedbackATron.Synthesis.Research do
     }
   end
 
-  defp format_error(reason) when is_binary(reason), do: reason
+  # TemplateFetcher error reasons are atoms or tuples, never binaries
+  # (Dialyzer guard_fail proved the old binary clause unreachable).
   defp format_error(reason) when is_atom(reason), do: to_string(reason)
   defp format_error(reason), do: inspect(reason)
 

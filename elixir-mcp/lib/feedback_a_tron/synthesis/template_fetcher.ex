@@ -259,10 +259,10 @@ defmodule FeedbackATron.Synthesis.TemplateFetcher do
 
       {:error, %{__exception__: true} = error} ->
         {:error, {:yaml_error, Exception.message(error)}}
-
-      {:error, reason} ->
-        {:error, {:yaml_error, inspect(reason)}}
     end
+
+    # A non-struct {:error, _} would raise CaseClauseError and land in
+    # the rescue below with the same {:yaml_error, message} shape.
   rescue
     error -> {:error, {:yaml_error, Exception.message(error)}}
   end

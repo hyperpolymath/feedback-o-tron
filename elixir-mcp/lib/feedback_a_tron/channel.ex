@@ -22,9 +22,21 @@ defmodule FeedbackATron.Channel do
 
   @type cred :: map()
   @type opts :: keyword()
+  # Channels return extra keys beside the contract keys (e.g. Bugzilla
+  # bug_id, Email reason) and error structs carrying a platform field,
+  # so the map types allow additional atom keys.
   @type submit_result ::
-          {:ok, %{platform: atom(), url: String.t()}}
-          | {:error, %{platform: atom(), error: term()}}
+          {:ok,
+           %{
+             required(:platform) => atom(),
+             required(:url) => String.t(),
+             optional(atom()) => term()
+           }}
+          | {:error,
+             %{
+               required(:platform) => atom(),
+               optional(atom()) => term()
+             }}
 
   @doc "Atom identifying this channel (e.g. :nntp, :discourse, :matrix)."
   @callback platform() :: atom()
