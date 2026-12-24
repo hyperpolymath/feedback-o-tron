@@ -1,6 +1,0 @@
-mcp_servers:
-  boj-server:
-    command: bunx
-    args: [ "@hyperpolymath/boj-server@latest"]
-    env:
-      BOJ_URL: http://localhost:7700
