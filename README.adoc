@@ -205,7 +205,7 @@ The command prints the entire payload and waits for a typed "y". I type
 it, not you — with no terminal the command refuses and exits 3. Add
 --dry-run to see the payload and send nothing.
 
-Project status is in .machine_readable/6a2/STATE.a2ml (structural-drift move to descriptiles/ is packeted separately).
+Project status is in .machine_readable/descriptiles/STATE.a2ml.
 ----
 
 The AI agent will read this prompt and execute all setup steps automatically.
