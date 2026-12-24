@@ -4,19 +4,16 @@
 
 
 image:https://img.shields.io/badge/License-MPL--2.0-blue.svg[License: MPL-2.0,link="https://www.mozilla.org/en-US/MPL/2.0/"]
-image:https://img.shields.io/badge/version-1.0.0-blue[Version 1.0.0]
+image:https://img.shields.io/badge/version-1.0.0_core%2C_experimental_adapters-orange[Version 1.0.0 core, experimental adapters]
 image:https://img.shields.io/badge/Idris2-contract_spec_%2B_runtime_validation-purple[Idris2 contract spec + Elixir runtime validation]
 
 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
-v1.0.0, 2026-09-14
+v1.0.0 core (experimental adapters), 2026-09-14
 :toc: macro
 :icons: font
 :source-highlighter: rouge
 :experimental:
 :url-github: https://github.com/hyperpolymath/feedback-o-tron
-:url-gitlab: https://gitlab.com/hyperpolymath/feedback-o-tron
-:url-bitbucket: https://bitbucket.org/hyperpolymath/feedback-o-tron
-:url-codeberg: https://codeberg.org/hyperpolymath/feedback-o-tron
 
 **Agent-drafted, human-consented multi-platform bug reporting** — AI doors draft and research; only a human at a terminal, after reading the whole payload, can send. Validated with real Bugzilla submissions (2026-02-07).
 
@@ -53,7 +50,7 @@ It reads this repo, asks a few questions, and does everything. <<ai-install,Deta
 Set up feedback-o-tron from https://github.com/hyperpolymath/feedback-o-tron
 ----
 
-**The URL is the spec.** The AI fetches this repo, reads `docs/AI_INSTALLATION_GUIDE.adoc` inside it, and knows exactly what to do. It figures out your system, installs prerequisites, builds the tool, walks you through credentials, and verifies everything works. You answer a few questions (what platforms, confirm privacy notice) and that's it. No manual steps, no forms, no copying commands.
+**The URL is the spec, but consent is the boundary.** The AI fetches this repo, reads `docs/AI_INSTALLATION_GUIDE.adoc` inside it, and can install and configure the tool. It must not create, read out, or store your credentials without your explicit approval, and installing the tool never authorises it to file anything: only a human at a terminal, after reading the whole payload, can send a report.
 
 Any AI that can read a URL and run commands (or generate commands for you to paste) can do this. The guide inside the repo tells the AI everything -- your system config, your preferences, none of that needs to be in the prompt.
 
@@ -168,7 +165,7 @@ Payload validation is stated twice, deliberately: an **Idris2-verified contract 
 * **Synthesis Engine**: shapes raw feedback to the receiver's own issue-form template (research → synthesize → submit loop, agent-in-the-loop)
 * **Deduplication**: Prevents duplicate submissions using fuzzy matching (Levenshtein distance); successful submissions are recorded so recurring themes are recognized as recurring
 * **Verified contract**: Idris2-verified contract spec (src/abi) + Elixir runtime validation boundary (FormValidator)
-* **Credential rotation**: Avoids rate limits by rotating credentials
+* **Multiple credentials**: if several credentials for one platform are configured, the engine round-robins between them. This must never be used to evade a platform rate limit: when a platform says stop, stop and wait for the reset. See the rate-limit note under Platform-Specific Errors.
 * **Audit logging**: Complete JSON-lines format record of all operations
 * **MCP integration**: Works as Claude Code tool or standalone CLI
 * **CLI mode**: Standalone escript for batch operations and testing
@@ -495,7 +492,7 @@ NOTE: The original template ABI files (Types.idr, Layout.idr, Foreign.idr) were 
 
 === Integration with Proven Repo
 
-Can leverage 90+ formally verified modules from the https://github.com/hyperpolymath/proven[proven] repo:
+Could in future leverage modules from the https://github.com/hyperpolymath/proven[proven] repo, which is partly proven and honestly labelled: some properties are machine-checked, many files still owe proofs, and it is not a fully verified library:
 
 * **SafeMath**: Overflow-safe arithmetic with mathematical proofs
 * **SafeString**: Buffer overflow prevention with length proofs
@@ -670,8 +667,7 @@ curl -H "Authorization: Bearer $BUGZILLA_API_KEY" \
 
 **GitHub**: Rate limit exceeded
 
-* **Fix**: Credential rotation will automatically use next token
-* Or wait for rate limit reset
+* **Fix**: Wait for the rate limit reset. Do not rotate credentials to get around a rate limit; that evades a platform control and can get accounts suspended.
 
 === Deduplication
 
@@ -824,7 +820,7 @@ Both bugs demonstrate end-to-end workflow:
 
 === Proven Repo Integration
 
-The https://github.com/hyperpolymath/proven[proven] repository provides 90+ formally verified Idris2 modules that can enhance feedback-o-tron:
+The https://github.com/hyperpolymath/proven[proven] repository contains Idris2 modules at varying proof maturity (partly proven, with owed theorems) that could in future enhance feedback-o-tron:
 
 **SafeMath**: Overflow-safe arithmetic with mathematical proofs
 
@@ -863,18 +859,17 @@ parseJSON : (schema : JSONSchema) -> String -> Either ParseError (JSONValue sche
 * Compile-time guarantees of API correctness
 * Memory safety proofs at FFI boundaries
 * Mathematical verification of deduplication algorithms
-* Provably correct credential rotation
+* Fair, limit-respecting credential handling
 
 == Mirrors
+
+GitHub is the only verified canonical home. Earlier revisions listed GitLab, Bitbucket, and Codeberg mirrors; public checks on 2026-12-24 found Bitbucket and Codeberg returning 404 and GitLab redirecting to sign-in (unverifiable), so those claims are removed until a mirror is receipted.
 
 [cols="1,2"]
 |===
 | Platform | URL
 
-| GitHub (primary) | {url-github}
-| GitLab | {url-gitlab}
-| Bitbucket | {url-bitbucket}
-| Codeberg | {url-codeberg}
+| GitHub (primary, canonical) | {url-github}
 |===
 
 == License
@@ -894,6 +889,8 @@ See link:.github/CONTRIBUTING.md[.github/CONTRIBUTING.md].
 OPSM Core
   |
   v
-feedback-o-tron (feedback/telemetry capture for OPSM (opt‑in))
+feedback-o-tron (feedback capture for OPSM, opt-in only)
 
 ----
+
+OPSM is named here as the intended consumer of opt-in feedback capture. No OPSM integration code ships in this repo today: nothing is sent to OPSM, and any future link must preserve the same human-consent boundary as every other door. If that changes, this section must name the exact interface and receipt it.
