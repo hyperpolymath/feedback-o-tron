@@ -877,7 +877,7 @@ parseJSON : (schema : JSONSchema) -> String -> Either ParseError (JSONValue sche
 
 == License
 
-Licensed under MPL-2.0 (MPL-2.0).
+Code is licensed under MPL-2.0; prose and documentation under CC-BY-SA-4.0. See NOTICE and the LICENSES/ directory.
 
 See link:LICENSE.txt[LICENSE.txt] for details.
 
