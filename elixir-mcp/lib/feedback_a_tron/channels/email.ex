@@ -2,18 +2,17 @@
 # Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 defmodule FeedbackATron.Channels.Email do
   @moduledoc """
-  Email channel — SMTPS only (port 465, implicit TLS).
+  Email channel — not built yet.
 
-  Direct email submission for platforms without APIs.
-  Uses the same SMTPS infrastructure as the Mailman channel.
-
-  No plaintext SMTP ever.
-  DNS resolution via DoH/DoT exclusively (see SecureDNS).
+  Reserved for direct email to platforms without APIs, over SMTPS. The engine
+  refuses it before it drafts, previews or sends anything (see
+  `c:FeedbackATron.Channel.not_built/0`). The Mailman channel sends mail.
   """
 
   @behaviour FeedbackATron.Channel
 
-  require Logger
+  @impl true
+  def not_built, do: "Use mailman, which sends mail to an address you configure."
 
   @impl true
   def platform, do: :email
@@ -32,10 +31,6 @@ defmodule FeedbackATron.Channels.Email do
 
   @impl true
   def submit(_issue, _cred, _opts) do
-    # Email submission delegates to Mailman's SMTPS transport.
-    # Standalone email will be implemented when gen_smtp or swoosh is added.
-    Logger.warning("Email channel: use Mailman channel for SMTPS email submission")
-
     {:error,
      %{platform: :email, error: :not_implemented, reason: "Use Mailman channel for SMTPS"}}
   end

@@ -13,8 +13,8 @@ different maturity levels:
 |`+elixir-mcp/lib/feedback_a_tron/synthesis/form_validator.ex+` |*REAL*
 — the validator on the live dispatch path
 
-|C-ABI FFI (Zig) |`+ffi/zig/src/main.zig+` |*STUB* — scaffolding only,
-not wired to anything
+|C library (Zig) |`+ffi/zig/src/main.zig+` |*BUILT, NOT USED* — three
+small functions, called from C in CI; nothing in the engine calls it
 |===
 
 === 1. The verified contract spec (Idris2) — REAL
@@ -140,16 +140,25 @@ runtime.
 mirrors the spec by construction and code review, not by extraction. See
 §4.
 
-=== 3. The Zig FFI — STUB
+=== 3. The Zig C library — BUILT, NOT USED
 
-`+ffi/zig/src/main.zig+` is *scaffolding, not a working FFI*. It exports
-generic `+feedback_o_tron_init/free/process+`-style lifecycle functions
-and refers in comments to `+src/abi/Types.idr+` and
-`+src/abi/Foreign.idr+`, which *do not exist* — the real Idris module is
-`+FeedbackOTron/Contract.idr+` and no C headers are generated from it.
-Nothing in the running system calls this library. It is kept as the
-intended shape of a future C-ABI surface and must not be described as
-functional until it is.
+`+ffi/zig+` builds `+libfeedback_o_tron+` (Zig 0.16.0) with a C header,
+`+include/feedback_o_tron.h+`. It has the report hash, submission ids and
+the HTTPS check. `+zig build test+` compiles a C program against the
+header, links the shared library and calls every function; the hash it
+expects is also asserted by the Elixir deduplicator's tests. CI runs it in
+`+proofs.yml+`.
+
+Nothing in the running system calls this library, and *it does not
+validate forms*: the Idris2 contract does not cross it. The placeholder
+functions that came with the project template, which never compiled, are
+gone.
+
+The next step towards enforcement is one function that takes a form and
+its answers and returns the violations. Before writing it, decide how the
+rules get into it: compiled from `+Contract.idr+` through Idris2's C
+backend, or written in Zig and checked against the contract. §4 has the
+background.
 
 === 4. What full enforcement would look like (not built yet)
 

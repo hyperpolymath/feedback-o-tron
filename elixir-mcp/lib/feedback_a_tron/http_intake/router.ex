@@ -231,7 +231,7 @@ defmodule FeedbackATron.HTTPIntake.Router do
           }
 
         {:error, %{platform: platform, error: error}} ->
-          %{platform: platform, status: "error", error: inspect(error)}
+          %{platform: platform, status: "error", error: Params.error_text(error)}
 
         {:error, {:duplicate_found, similar}} ->
           %{status: "skipped", reason: "duplicate", similar_issues: similar}

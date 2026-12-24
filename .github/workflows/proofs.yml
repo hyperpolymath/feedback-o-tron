@@ -23,11 +23,15 @@ on:
   push:
     branches: [main]
     paths:
+      - 'ffi/zig/**'
+      - 'mise.toml'
       - 'src/abi/**'
       - '.github/workflows/proofs.yml'
   pull_request:
     branches: [main]
     paths:
+      - 'ffi/zig/**'
+      - 'mise.toml'
       - 'src/abi/**'
       - '.github/workflows/proofs.yml'
   workflow_dispatch:
@@ -66,6 +70,36 @@ jobs:
           done < <(find src/abi -name '*.idr' -print0)
           if [ "$found" -eq 0 ]; then echo "Trusted base is empty."; fi
           exit "$found"
+
+  # Builds the C library and calls every function in it from a C program.
+  # Downloaded by checksum rather than through an action, so actions.lock
+  # needs no new entry.
+  zig-ffi:
+    name: Zig C library (build and call from C)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ZIG_VERSION: '0.16.0'
+      ZIG_SHA256: '70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Agree with the mise.toml pin
+        run: grep -qx "zig = \"${ZIG_VERSION}\"" mise.toml
+      - name: Install Zig
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/zig.tar.xz \
+            "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz"
+          echo "${ZIG_SHA256}  /tmp/zig.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/zig"
+          tar -xJf /tmp/zig.tar.xz -C "$HOME/zig" --strip-components=1
+          echo "$HOME/zig" >> "$GITHUB_PATH"
+      - name: Build and call from C
+        working-directory: ffi/zig
+        run: |
+          zig fmt --check .
+          zig build test --summary all
+          zig build
 
   typecheck:
     name: Idris2 type-check (contract layer)

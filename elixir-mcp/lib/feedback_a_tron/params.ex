@@ -10,6 +10,10 @@ defmodule FeedbackATron.Params do
   cartridge can forward arguments to either surface unchanged.
   """
 
+  @doc "A platform's error as text for a wire answer."
+  def error_text(error) when is_binary(error), do: error
+  def error_text(error), do: inspect(error)
+
   @doc """
   Parse a list of platform name strings into platform atoms.
 
@@ -30,11 +34,12 @@ defmodule FeedbackATron.Params do
 
   def parse_platforms(_), do: [:github]
 
-  defp platform_atom("github"), do: :github
-  defp platform_atom("gitlab"), do: :gitlab
-  defp platform_atom("bitbucket"), do: :bitbucket
-  defp platform_atom("codeberg"), do: :codeberg
-  defp platform_atom("bugzilla"), do: :bugzilla
-  defp platform_atom("email"), do: :email
-  defp platform_atom(_), do: nil
+  # Every registered name, not a list kept here: a platform missing from that
+  # list came back as a draft for GitHub.
+  defp platform_atom(name) do
+    case FeedbackATron.Channel.platform_from_string(name) do
+      {:ok, platform} -> platform
+      :error -> nil
+    end
+  end
 end

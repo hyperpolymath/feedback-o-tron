@@ -50,6 +50,11 @@ output
 
 ==== Fixed
 
+* fix: Email and Reddit answer "not built yet" at every door, instead of
+being drafted, previewed or asked about as if they could be sent
+* fix: the MCP and HTTP doors turned a request for matrix, mailman and others
+into a draft for GitHub
+* fix: the C library in `+ffi/zig+` builds and is tested from C
 * fix: the built binary refused every `+--platform+` except github
 * fix: a report to several platforms reached only the first
 * fix: duplicate detection now survives between runs, per platform and

@@ -61,6 +61,13 @@ defmodule FeedbackATron.DeduplicatorTest do
       assert {:ok, :unique} = FeedbackATron.Deduplicator.check(issue_b)
     end
 
+    # ffi/zig/test/call_from_c.c expects this value from the C library.
+    test "the hash is the one the C library gives" do
+      issue = %{title: "Crash on save", body: "It crashes"}
+      FeedbackATron.Deduplicator.record(issue, :github, %{status: :submitted})
+      assert {:duplicate, %{hash: "3ed70d0c13068d97"}} = FeedbackATron.Deduplicator.check(issue)
+    end
+
     test "issue with empty body is unique on first check" do
       issue = %{title: "Title with no body", body: ""}
       assert {:ok, :unique} = FeedbackATron.Deduplicator.check(issue)

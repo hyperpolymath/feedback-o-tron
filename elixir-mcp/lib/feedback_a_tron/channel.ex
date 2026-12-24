@@ -62,7 +62,29 @@ defmodule FeedbackATron.Channel do
   destinations apart in the submission history, so it must hold no secret.
   """
   @callback destination(cred()) :: String.t()
-  @optional_callbacks fixed_fields: 1, destination: 1
+
+  @doc """
+  What to use instead, from a channel that cannot send yet. A channel that can
+  send does not define this.
+  """
+  @callback not_built() :: String.t()
+  @optional_callbacks fixed_fields: 1, destination: 1, not_built: 0
+
+  @doc """
+  `:ok`, or `{:error, reason}` for a platform that is registered but not built.
+
+  Asked before anything else, dry runs and drafts included: neither may
+  suggest that a report could be sent this way.
+  """
+  @spec built(atom()) :: :ok | {:error, %{platform: atom(), error: String.t()}}
+  def built(platform) do
+    with {:ok, mod} <- get(platform),
+         true <- Code.ensure_loaded?(mod) and function_exported?(mod, :not_built, 0) do
+      {:error, %{platform: platform, error: "not built yet. #{mod.not_built()}"}}
+    else
+      _ -> :ok
+    end
+  end
 
   @doc "The `c:destination/1` of `platform` for `cred`, or `nil` where the repo says it all."
   @spec destination(atom(), cred()) :: String.t() | nil

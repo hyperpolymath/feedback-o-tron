@@ -126,7 +126,8 @@ defmodule FeedbackATron.Submitter do
           |> Enum.map(fn platform ->
             # Per platform, so that filing on the first of several does not
             # make the report a duplicate on the rest.
-            with :ok <- RateLimiter.check(platform),
+            with :ok <- Channel.built(platform),
+                 :ok <- RateLimiter.check(platform),
                  # A consented send is checked in send_report/3 instead, once
                  # the credential says which server, room or list it goes to.
                  :ok <- maybe_dedupe(dedupe and (dry_run or not consented), platform, issue) do

@@ -279,14 +279,49 @@ defmodule FeedbackATron.SendPathTest do
       assert Process.whereis(Submitter) == engine
     end
 
-    test "SMTP settings no longer crash the engine and print the password", %{title: title} do
-      System.put_env("SMTP_HOST", "mail.example.org")
-      System.put_env("SMTP_PASSWORD", "hunter2")
+    for platform <- [:email, :reddit] do
+      test "#{platform} says it is not built yet, at every door", %{title: title} do
+        platform = unquote(platform)
+        name = Atom.to_string(platform)
 
-      {result, log} = with_log(fn -> consented(report(title), platforms: [:email]) end)
-      assert {:ok, _, [{:error, %{error: :not_implemented}}]} = result
-      refute log =~ "hunter2"
-      refute inspect(result) =~ "hunter2"
+        # Fully configured, so that nothing else can be the reason.
+        System.put_env("SMTP_HOST", "mail.example.org")
+        System.put_env("SMTP_PASSWORD", "hunter2")
+        fake_platforms(200, %{"access_token" => "t"})
+
+        # Consented, drafted by an assistant, and a dry run.
+        opts = [platforms: [platform]]
+
+        for submit <- [
+              fn -> consented(report(title), opts) end,
+              fn -> Submitter.submit(report(title), opts) end,
+              fn -> Submitter.submit(report(title), [{:dry_run, true} | opts]) end
+            ] do
+          assert {:ok, _, [{:error, %{platform: ^platform, error: "not built yet." <> _}}]} =
+                   submit.()
+        end
+
+        args = ~w(submit --repo o/r --title t --body b --platform #{name})
+        assert {:error, message} = CLI.parse_args(args)
+        assert message =~ "#{name} is not built yet."
+        assert {:error, ^message} = CLI.parse_args(args ++ ["--dry-run"])
+
+        answer =
+          Plug.Test.conn(
+            :post,
+            "/api/v1/submit_feedback",
+            Jason.encode!(%{title: title, body: "b", repo: "o/r", platforms: [name]})
+          )
+          |> Plug.Conn.put_req_header("content-type", "application/json")
+          |> FeedbackATron.HTTPIntake.Router.call([])
+
+        [result] = Jason.decode!(answer.resp_body)["results"]
+
+        assert %{"platform" => ^name, "status" => "error", "error" => "not built yet." <> _} =
+                 result
+
+        assert requests() == []
+      end
     end
 
     test "a crash inside a channel reports its kind and no terms", %{title: title} do
@@ -347,7 +382,10 @@ defmodule FeedbackATron.SendPathTest do
          %{"event_id" => "$1"}},
         {:discord, %{token: "Bot t", channel_id: "5"}, 200, %{"id" => "9"}},
         {:mailman, %{hyperkitty_url: "https://l.example", api_key: "k", list_id: "x"}, 201,
-         %{"url" => "https://l/1"}}
+         %{"url" => "https://l/1"}},
+        # One answer for both requests: the tracker lookup and the ticket.
+        {:sourcehut, %{token: "t", tracker: "~u/t"}, 200,
+         %{"id" => 3, "data" => %{"submitTicket" => %{"id" => 1, "ref" => "1"}}}}
       ]
 
       for {platform, cred, status, answer} <- cases do
@@ -356,9 +394,33 @@ defmodule FeedbackATron.SendPathTest do
         assert {platform, :ok} == {platform, channel.validate_creds(cred)}
         assert {:ok, %{platform: ^platform, url: url}} = channel.submit(report("t"), cred, [])
         assert is_binary(url)
-        assert [{_, _, body}] = requests()
+        assert {_, _, body} = List.last(requests())
         assert body =~ "body"
       end
+    end
+
+    test "GitLab files through glab, with its labels", %{dir: dir} do
+      path = Path.join(dir, "glab")
+
+      File.write!(path, """
+      #!/bin/sh
+      printf '%s|' "$@" > #{dir}/args
+      echo "$GITLAB_TOKEN" > #{dir}/token
+      echo "- Creating issue in o/r" >&2
+      echo "#4 t (just now)"
+      echo " https://gitlab.com/o/r/-/issues/4"
+      """)
+
+      File.chmod!(path, 0o755)
+      System.put_env("PATH", "#{dir}:#{System.get_env("PATH")}")
+
+      assert {:ok, %{url: "https://gitlab.com/o/r/-/issues/4"}} =
+               Channels.GitLab.submit(report("t"), %{token: "gl"}, labels: ["a", "b"])
+
+      assert File.read!(Path.join(dir, "token")) == "gl\n"
+
+      assert File.read!(Path.join(dir, "args")) ==
+               "issue|create|--repo|o/r|--title|t|--description|body|--label|a,b|"
     end
   end
 end

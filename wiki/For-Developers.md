@@ -16,7 +16,7 @@ archived: false
 `elixir-mcp/` is the engine: Submitter, Consent capability, Deduplicator,
 synthesis (template fetch/hydrate/validate/render), 14 channel adapters,
 MCP server, HTTP intake, CLI. `src/abi/` is an Idris2 contract mirrored
-by Elixir validation, not a boundary payloads cross; `ffi/zig/` is a stub.
+by Elixir validation, not a boundary payloads cross; `ffi/zig/` builds a small C library that nothing calls.
 
 ## Tests and benches
 
