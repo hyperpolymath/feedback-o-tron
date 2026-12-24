@@ -13,6 +13,17 @@
 
 alias FeedbackATron.Deduplicator
 
+# Never bench against the developer's own submission history.
+Application.stop(:feedback_a_tron)
+
+Application.put_env(
+  :feedback_a_tron,
+  :state_dir,
+  Path.join(System.tmp_dir!(), "feedback-a-tron-bench-#{System.pid()}")
+)
+
+{:ok, _} = Application.ensure_all_started(:feedback_a_tron)
+
 case Process.whereis(Deduplicator) do
   nil -> {:ok, _pid} = Deduplicator.start_link([])
   _pid -> :ok

@@ -8,6 +8,8 @@ defmodule FeedbackATron.Channels.GitLab do
 
   @behaviour FeedbackATron.Channel
 
+  alias FeedbackATron.Channels.CommandLine
+
   @impl true
   def platform, do: :gitlab
 
@@ -22,43 +24,17 @@ defmodule FeedbackATron.Channels.GitLab do
   @impl true
   def submit(issue, cred, opts) do
     repo = issue.repo || opts[:repo]
-    labels = Keyword.get(opts, :labels, []) |> Enum.join(",")
 
-    args = [
-      "issue",
-      "create",
-      "--repo",
-      repo,
-      "--title",
-      issue.title,
-      "--description",
-      issue.body,
-      "--label",
-      labels
-    ]
+    label_args =
+      case Keyword.get(opts, :labels, []) do
+        [] -> []
+        labels -> ["--label", Enum.join(labels, ",")]
+      end
 
-    case System.cmd("glab", args, env: [{"GITLAB_TOKEN", cred.token}]) do
-      {url, 0} ->
-        {:ok, %{platform: :gitlab, url: String.trim(url)}}
+    args =
+      ["issue", "create", "--repo", repo, "--title", issue.title, "--description", issue.body] ++
+        label_args
 
-      {error, _code} ->
-        cond do
-          String.contains?(error, "401") or String.contains?(error, "auth") ->
-            {:error,
-             %FeedbackATron.Error.AuthenticationError{platform: :gitlab, reason: "token rejected"}}
-
-          String.contains?(error, "429") ->
-            {:error,
-             %FeedbackATron.Error.RateLimitError{platform: :gitlab, resets_at: nil, remaining: 0}}
-
-          true ->
-            {:error,
-             %FeedbackATron.Error.PlatformError{
-               platform: :gitlab,
-               status: nil,
-               body: String.trim(error)
-             }}
-        end
-    end
+    CommandLine.create_issue(:gitlab, "glab", args, [{"GITLAB_TOKEN", cred.token}])
   end
 end

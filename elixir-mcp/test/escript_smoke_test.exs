@@ -19,6 +19,16 @@ defmodule FeedbackATron.EscriptSmokeTest do
       flunk("#{@bin} is missing; run `mix escript.build` first")
     end
 
+    # The binary under test must not write to the developer's own audit log.
+    # Child processes inherit this.
+    dir = Path.join(System.tmp_dir!(), "fot-smoke-state-#{System.unique_integer([:positive])}")
+    System.put_env("FEEDBACK_O_TRON_STATE_DIR", dir)
+
+    on_exit(fn ->
+      System.delete_env("FEEDBACK_O_TRON_STATE_DIR")
+      File.rm_rf!(dir)
+    end)
+
     :ok
   end
 
@@ -36,6 +46,21 @@ defmodule FeedbackATron.EscriptSmokeTest do
     args = ["submit", "--repo", "o/r", "--title", "T", "--body", "B", "--dry-run"]
     {out, 0} = System.cmd(@bin, args, stderr_to_stdout: true)
     assert out =~ "[DRY RUN] github: Would submit"
+  end
+
+  # In the built binary modules load on first use, so this cannot be checked
+  # from inside a test VM: every name except github used to be refused here.
+  test "every platform name is accepted" do
+    platforms = FeedbackATron.Channel.registry() |> Map.keys() |> Enum.map(&to_string/1)
+    args = ["submit", "--repo", "o/r", "--title", "T", "--body", "B", "--dry-run"]
+    {out, 0} = System.cmd(@bin, args ++ Enum.flat_map(platforms, &["--platform", &1]))
+    for name <- platforms, do: assert(out =~ "[DRY RUN] #{name}: Would submit")
+  end
+
+  test "an unknown platform is refused, and the known ones are named" do
+    args = ["submit", "--repo", "o/r", "--title", "T", "--body", "B", "--platform", "gihub"]
+    {out, 1} = System.cmd(@bin, args, stderr_to_stdout: true)
+    assert out =~ "Unknown platform: gihub (known: bitbucket, bugzilla,"
   end
 
   test "a real submit without a terminal is refused with exit 3" do

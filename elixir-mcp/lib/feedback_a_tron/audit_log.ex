@@ -11,14 +11,19 @@ defmodule FeedbackATron.AuditLog do
   - Deduplication decisions
   - User actions
 
-  Supports multiple output formats:
-  - File (JSON lines)
-  - Console (structured)
-  - External (webhook)
+  Written as JSON lines to `feedback_a_tron_audit.jsonl` in
+  `FeedbackATron.StateDir`, readable by its owner only.
+
+  Report bodies are not recorded: a submission entry carries the title, the
+  repository, and the SHA-256 and size of the body, which is enough to show
+  later which text was or was not sent. Every entry has its credential-like
+  fields removed before it is written, whoever logged it.
   """
 
   use GenServer
   require Logger
+
+  alias FeedbackATron.StateDir
 
   @log_file "feedback_a_tron_audit.jsonl"
   # 10MB before rotation
@@ -81,6 +86,32 @@ defmodule FeedbackATron.AuditLog do
   end
 
   @doc """
+  Describe a report without its body, for an audit entry.
+  """
+  def describe_report(issue) when is_map(issue) do
+    body = to_string(issue[:body] || issue["body"] || "")
+
+    %{
+      title: issue[:title] || issue["title"],
+      repo: issue[:repo] || issue["repo"],
+      body_sha256: :crypto.hash(:sha256, body) |> Base.encode16(case: :lower),
+      body_bytes: byte_size(body)
+    }
+  end
+
+  @doc """
+  Wait until everything logged so far is in the file.
+
+  The CLI halts the VM as soon as it has an answer; without this, the record
+  of a report that really was sent could be lost with it.
+  """
+  def flush do
+    GenServer.call(__MODULE__, :flush)
+  catch
+    :exit, _ -> :ok
+  end
+
+  @doc """
   Log network verification.
   """
   def log_network_check(host, results) do
@@ -136,11 +167,11 @@ defmodule FeedbackATron.AuditLog do
 
   @impl true
   def init(opts) do
-    log_dir = Keyword.get(opts, :log_dir, System.tmp_dir!())
+    log_dir = StateDir.ensure!(Keyword.get(opts, :log_dir, StateDir.configured()))
     log_path = Path.join(log_dir, @log_file)
 
     # Open log file
-    {:ok, handle} = File.open(log_path, [:append, :utf8])
+    {:ok, handle} = StateDir.open_append(log_path)
 
     session_id = :crypto.strong_rand_bytes(8) |> Base.encode16(case: :lower)
     now = DateTime.utc_now()
@@ -174,6 +205,9 @@ defmodule FeedbackATron.AuditLog do
   end
 
   @impl true
+  def handle_call(:flush, _from, state), do: {:reply, :ok, state}
+
+  @impl true
   def handle_call({:recent, count}, _from, state) do
     # Read last N lines from log file
     entries = read_recent_entries(state.log_file, count)
@@ -195,7 +229,7 @@ defmodule FeedbackATron.AuditLog do
 
   @impl true
   def handle_call({:export, path}, _from, state) do
-    result = File.cp(state.log_file, path)
+    result = with :ok <- File.cp(state.log_file, path), do: File.chmod(path, 0o600)
     {:reply, result, state}
   end
 
@@ -217,7 +251,7 @@ defmodule FeedbackATron.AuditLog do
       timestamp: DateTime.utc_now() |> DateTime.to_iso8601(),
       session_id: state.session_id,
       event: event_type,
-      data: data
+      data: sanitize(data)
     }
 
     line = Jason.encode!(entry) <> "\n"
@@ -225,7 +259,7 @@ defmodule FeedbackATron.AuditLog do
 
     # Also log to console in dev
     if Application.get_env(:feedback_a_tron, :env) == :dev do
-      Logger.debug("[AUDIT] #{event_type}: #{inspect(data)}")
+      Logger.debug("[AUDIT] #{event_type}: #{inspect(entry.data)}")
     end
 
     %{state | entry_count: state.entry_count + 1}
@@ -250,7 +284,7 @@ defmodule FeedbackATron.AuditLog do
     File.rename(state.log_file, rotated_path)
 
     # Open new file
-    {:ok, handle} = File.open(state.log_file, [:append, :utf8])
+    {:ok, handle} = StateDir.open_append(state.log_file)
 
     Logger.info("Rotated audit log to #{rotated_path}")
 
@@ -270,19 +304,20 @@ defmodule FeedbackATron.AuditLog do
     end
   end
 
-  defp sanitize(data) when is_map(data) do
-    # Remove sensitive fields
-    sensitive_keys =
-      ~w(password token secret key api_key access_token)a ++
-        ~w(password token secret key api_key access_token)
+  # Every map key that contains one of these is dropped, at any depth.
+  @sensitive_keys ~w(password token secret key webhook authorization)
 
+  defp sanitize(%_struct{} = data), do: data
+
+  defp sanitize(data) when is_map(data) do
     data
     |> Enum.reject(fn {k, _v} ->
-      key_str = to_string(k) |> String.downcase()
-      Enum.any?(sensitive_keys, &String.contains?(key_str, to_string(&1)))
+      key_str = k |> to_string() |> String.downcase()
+      Enum.any?(@sensitive_keys, &String.contains?(key_str, &1))
     end)
-    |> Enum.into(%{})
+    |> Map.new(fn {k, v} -> {k, sanitize(v)} end)
   end
 
+  defp sanitize(data) when is_list(data), do: Enum.map(data, &sanitize/1)
   defp sanitize(data), do: data
 end

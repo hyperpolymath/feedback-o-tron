@@ -7,7 +7,7 @@ defmodule FeedbackATron.CLI do
   Supports both direct CLI usage and MCP server mode for Claude integration.
   """
 
-  alias FeedbackATron.{Consent, Submitter}
+  alias FeedbackATron.{Channel, Consent, Submitter}
 
   @spec main([String.t()]) :: no_return()
   def main(args) do
@@ -172,7 +172,7 @@ defmodule FeedbackATron.CLI do
 
     case submit_fun.(issue, submit_opts) do
       {:ok, id, results} ->
-        IO.puts("\n✅ Submission #{id} completed")
+        IO.puts("\n" <> headline(id, results))
         print_results(results)
         {:halt, exit_code(results)}
 
@@ -194,23 +194,50 @@ defmodule FeedbackATron.CLI do
       for {label, key} <- [{"Component:   ", :component}, {"Version:     ", :version}],
           value = Keyword.get(submit_opts, key),
           not is_nil(value),
-          do: "#{label} #{value}\n"
+          do: "#{label} #{one_line(value)}\n"
+
+    added =
+      for platform <- Keyword.get(submit_opts, :platforms, [:github]),
+          fields = Channel.fixed_fields(platform, submit_opts),
+          fields != [] do
+        pairs = Enum.map_join(fields, ", ", fn {name, value} -> "#{name}=#{one_line(value)}" end)
+        "Added for #{platform}: #{pairs}\n"
+      end
 
     """
     About to send this report. Everything below leaves this machine; nothing else does.
 
     Destinations: #{platforms}
-    Repository:   #{issue.repo}
-    Title:        #{issue.title}
-    Labels:       #{if labels == "", do: "(none)", else: labels}
-    #{Enum.join(optional)}Body:
+    Repository:   #{one_line(issue.repo)}
+    Title:        #{one_line(issue.title)}
+    Labels:       #{if labels == "", do: "(none)", else: one_line(labels)}
+    #{Enum.join(optional)}#{Enum.join(added)}Body:
     #{indent(issue.body)}
     """
   end
 
   defp indent(text) do
-    text |> String.split("\n") |> Enum.map_join("\n", &("    " <> &1))
+    text |> visible() |> String.split("\n") |> Enum.map_join("\n", &("    " <> &1))
   end
+
+  defp one_line(text), do: text |> to_string() |> visible() |> String.replace("\n", "\\n")
+
+  # Consent is given to what is on the screen, so nothing in the report may
+  # change what the screen shows. Escape sequences and carriage returns can
+  # erase or overwrite text; bidirectional controls reorder it; zero-width and
+  # tag characters are not drawn at all. All are printed as codes instead.
+  # Zero-width (non-)joiners stay: scripts and emoji need them.
+  defp hidden_characters do
+    ~r/[\x{00}-\x{08}\x{0B}-\x{1F}\x{7F}-\x{9F}\x{AD}\x{200B}\x{200E}\x{200F}\x{2028}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{E0000}-\x{E007F}]/u
+  end
+
+  defp visible(text) do
+    text
+    |> String.replace("\r\n", "\n")
+    |> then(&Regex.replace(hidden_characters(), &1, fn char -> escape(char) end))
+  end
+
+  defp escape(<<codepoint::utf8>>), do: "\\u{#{Integer.to_string(codepoint, 16)}}"
 
   defp tty_confirm do
     if stdin_tty?() do
@@ -239,8 +266,19 @@ defmodule FeedbackATron.CLI do
     end
   end
 
-  defp exit_code(results) do
-    if Enum.any?(results, &match?({:error, _}, &1)), do: 1, else: 0
+  defp exit_code(results), do: if(Enum.all?(results, &done?/1), do: 0, else: 1)
+
+  # A drafted report was asked to be sent and was not.
+  defp done?({:ok, %{status: :drafted_needs_human_consent}}), do: false
+  defp done?({:ok, _}), do: true
+  defp done?(_), do: false
+
+  defp headline(id, results) do
+    case Enum.count(results, &done?/1) do
+      n when n == length(results) -> "✅ Submission #{id} completed"
+      0 -> "❌ Submission #{id}: nothing was filed"
+      n -> "⚠️  Submission #{id}: #{n} of #{length(results)} destinations succeeded"
+    end
   end
 
   # Startup failures are supervision-tree terms; say what they mean when we
@@ -308,6 +346,7 @@ defmodule FeedbackATron.CLI do
         platforms: platforms,
         labels: Keyword.get(opts, :labels, []),
         dry_run: Keyword.get(opts, :dry_run, false),
+        dedupe: not Keyword.get(opts, :skip_dedupe, false),
         repo: Keyword.get(opts, :repo),
         component: Keyword.get(opts, :component),
         version: Keyword.get(opts, :bug_version)
@@ -340,8 +379,19 @@ defmodule FeedbackATron.CLI do
 
   defp parse_flags(["--platform", platform | rest], acc) do
     platforms = Keyword.get(acc, :platforms, [])
-    platform_atom = String.to_existing_atom(platform)
-    parse_flags(rest, Keyword.put(acc, :platforms, [platform_atom | platforms]))
+
+    case Channel.platform_from_string(platform) do
+      {:ok, name} ->
+        parse_flags(rest, Keyword.put(acc, :platforms, Enum.uniq(platforms ++ [name])))
+
+      :error ->
+        known = Channel.registry() |> Map.keys() |> Enum.sort() |> Enum.join(", ")
+        raise "Unknown platform: #{platform} (known: #{known})"
+    end
+  end
+
+  defp parse_flags(["--skip-dedupe" | rest], acc) do
+    parse_flags(rest, [{:skip_dedupe, true} | acc])
   end
 
   defp parse_flags(["--label", label | rest], acc) do
@@ -386,12 +436,47 @@ defmodule FeedbackATron.CLI do
       {:ok, %{platform: platform, status: :dry_run}} ->
         IO.puts("  [DRY RUN] #{platform}: Would submit")
 
+      {:ok, %{platform: platform, status: :drafted_needs_human_consent}} ->
+        IO.puts("  ✗ #{platform}: not sent, the confirmation was not accepted; run it again")
+
+      {:error, {:duplicate_found, existing}} ->
+        IO.puts("  ✗ #{existing.platform}: already sent#{sent_where(existing)}")
+        IO.puts("    To send it again anyway, add --skip-dedupe.")
+
+      {:error, {:similar_found, matches}} ->
+        titles = Enum.map_join(matches, "; ", &inspect(&1.title))
+        IO.puts("  ✗ not sent: similar to a report you already sent there: #{titles}")
+        IO.puts("    If this one is different, add --skip-dedupe.")
+
+      {:error, :no_credentials} ->
+        IO.puts("  ✗ no credentials found; see CREDENTIALS in feedback-o-tron --help")
+
+      {:error, %{__exception__: true} = error} ->
+        IO.puts("  ✗ #{Exception.message(error)}")
+
+      {:error, %{platform: platform, error: error}} when is_binary(error) ->
+        IO.puts("  ✗ #{platform}: #{error}")
+
+      {:error, %{platform: platform, error: {:channel_crashed, kind}}} ->
+        IO.puts(
+          "  ✗ #{platform}: failed unexpectedly (#{inspect(kind)}). " <>
+            "Check whether the report arrived before you send it again."
+        )
+
+      {:error, %{platform: platform, status: status} = error} ->
+        IO.puts("  ✗ #{platform}: HTTP #{status}: #{inspect(error[:error])}")
+
       {:error, %{platform: platform, error: error}} ->
         IO.puts("  ✗ #{platform}: #{inspect(error)}")
 
       other ->
         IO.puts("  ? #{inspect(other)}")
     end)
+  end
+
+  defp sent_where(existing) do
+    date = " on #{DateTime.to_date(existing.submitted_at)}"
+    if url = existing.result[:url], do: "#{date}: #{url}", else: date
   end
 
   defp print_help(device) do
@@ -420,10 +505,13 @@ defmodule FeedbackATron.CLI do
         --repo REPO         Target repository (owner/repo, or product for Bugzilla)
         --title TITLE       Issue title
         --body BODY         Issue body (Markdown)
-        --platform NAME     github (default), gitlab, bitbucket, codeberg, bugzilla, email; repeatable
+        --platform NAME     github (default), gitlab, bitbucket, codeberg, bugzilla; repeatable.
+                            Experimental: discord, discourse, jira, mailman, matrix, nntp, sourcehut.
+                            Not usable yet: email (use mailman), reddit
         --label LABEL       Apply a label; repeatable
         --component NAME    Bugzilla component
         --version VER       Bugzilla version
+        --skip-dedupe       Send even if the same or a similar report was already sent there
         --dry-run           Print what would be sent and send nothing
 
         Without --dry-run the full payload is printed and you are asked

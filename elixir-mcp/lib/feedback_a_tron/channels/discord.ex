@@ -131,9 +131,15 @@ defmodule FeedbackATron.Channels.Discord do
       post_url = "#{webhook_url}?wait=true"
 
       case Req.post(post_url, json: %{embeds: [embed]}, receive_timeout: 15_000) do
-        {:ok, %{status: 200, body: _resp}} ->
-          # Webhooks don't return enough info to construct a full message URL
-          {:ok, %{platform: :discord, url: webhook_url}}
+        {:ok, %{status: 200, body: resp}} ->
+          # Webhooks don't return enough info to construct a full message URL.
+          # Never the webhook URL: whoever has it can post as this webhook, and
+          # this value is printed, logged and kept in the history.
+          {:ok,
+           %{
+             platform: :discord,
+             url: "discord message #{resp["id"]} in channel #{resp["channel_id"]}"
+           }}
 
         {:ok, %{status: status, body: resp}} ->
           error_msg = extract_error(resp)

@@ -29,6 +29,9 @@ defmodule FeedbackATron.Channels.SourceHut do
       is_nil(cred[:token]) ->
         {:error, "SourceHut personal access token required"}
 
+      not String.starts_with?(cred[:api_base] || @api_base, "https://") ->
+        {:error, "SourceHut API base must be HTTPS"}
+
       is_nil(cred[:tracker]) ->
         {:error, "SourceHut tracker name required (e.g. ~user/tracker-name)"}
 

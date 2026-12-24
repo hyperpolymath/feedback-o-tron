@@ -15,6 +15,7 @@ defmodule FeedbackATron.Channels.Mailman do
   @behaviour FeedbackATron.Channel
 
   require Logger
+  alias FeedbackATron.Channels.MailText
   alias FeedbackATron.SecureDNS
 
   @smtps_port 465
@@ -89,8 +90,8 @@ defmodule FeedbackATron.Channels.Mailman do
   defp submit_smtps(issue, cred, _opts) do
     server = cred.smtp_server
     port = cred[:smtp_port] || @smtps_port
-    from = cred[:from] || "feedback-a-tron@localhost"
-    to = cred.list_address
+    from = MailText.header(cred[:from] || "feedback-a-tron@localhost")
+    to = MailText.header(cred.list_address)
     username = cred[:smtp_username]
     password = cred[:smtp_password]
 
@@ -112,6 +113,10 @@ defmodule FeedbackATron.Channels.Mailman do
 
   defp connect_smtps(ip, port, server_hostname) do
     ssl_opts = [
+      # Without active: false, :ssl.recv/3 answers {:error, :einval}.
+      :binary,
+      active: false,
+      packet: :line,
       verify: :verify_peer,
       cacerts: :public_key.cacerts_get(),
       depth: 3,
@@ -125,9 +130,11 @@ defmodule FeedbackATron.Channels.Mailman do
     :ssl.connect(ip_charlist, port, ssl_opts, @connect_timeout)
   end
 
-  defp recv_smtp(socket) do
+  # A reply may span lines: "250-SIZE", "250-AUTH PLAIN", then "250 HELP".
+  defp recv_smtp(socket, reply \\ "") do
     case :ssl.recv(socket, 0, 10_000) do
-      {:ok, data} -> {:ok, IO.iodata_to_binary(data)}
+      {:ok, <<_code::binary-size(3), "-", _::binary>> = line} -> recv_smtp(socket, reply <> line)
+      {:ok, line} -> {:ok, reply <> line}
       {:error, reason} -> {:error, {:smtp_recv_error, reason}}
     end
   end
@@ -171,15 +178,14 @@ defmodule FeedbackATron.Channels.Mailman do
       email_body = [
         "From: #{from}\r\n",
         "To: #{to}\r\n",
-        "Subject: #{issue.title}\r\n",
+        "Subject: #{MailText.header(issue.title)}\r\n",
         "Date: #{date}\r\n",
         "Message-ID: #{message_id}\r\n",
         "MIME-Version: 1.0\r\n",
         "Content-Type: text/plain; charset=UTF-8\r\n",
         "User-Agent: FeedbackATron/1.0\r\n",
         "\r\n",
-        issue.body,
-        "\r\n.\r\n"
+        MailText.body(issue.body)
       ]
 
       :ssl.send(socket, email_body)

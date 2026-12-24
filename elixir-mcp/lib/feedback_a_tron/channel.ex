@@ -51,6 +51,24 @@ defmodule FeedbackATron.Channel do
   @callback validate_creds(cred()) :: :ok | {:error, String.t()}
 
   @doc """
+  What this channel adds to every report besides the title and body, as
+  `{name, value}` pairs, so the consent preview can show it.
+  """
+  @callback fixed_fields(opts()) :: [{String.t(), String.t()}]
+  @optional_callbacks fixed_fields: 1
+
+  @doc "The `c:fixed_fields/1` of `platform`, or `[]`."
+  @spec fixed_fields(atom(), opts()) :: [{String.t(), String.t()}]
+  def fixed_fields(platform, opts) do
+    with {:ok, mod} <- get(platform),
+         true <- Code.ensure_loaded?(mod) and function_exported?(mod, :fixed_fields, 1) do
+      mod.fixed_fields(opts)
+    else
+      _ -> []
+    end
+  end
+
+  @doc """
   Returns all registered channel modules, keyed by platform atom.
   """
   def registry do
@@ -72,6 +90,21 @@ defmodule FeedbackATron.Channel do
       discord: FeedbackATron.Channels.Discord,
       reddit: FeedbackATron.Channels.Reddit
     }
+  end
+
+  @doc """
+  The platform atom for a name typed by a person or read from a file.
+
+  `String.to_existing_atom/1` is not enough here: atoms exist only once a
+  module that mentions them is loaded, and in the built binary modules load on
+  first use, so every platform except the default was "not an existing atom".
+  """
+  @spec platform_from_string(term()) :: {:ok, atom()} | :error
+  def platform_from_string(name) do
+    case Enum.find(Map.keys(registry()), &(Atom.to_string(&1) == name)) do
+      nil -> :error
+      platform -> {:ok, platform}
+    end
   end
 
   @doc "Look up a channel module by platform atom."
