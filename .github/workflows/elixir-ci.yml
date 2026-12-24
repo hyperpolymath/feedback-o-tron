@@ -113,6 +113,9 @@ jobs:
           msg = (detail + "\n--- warnings ---\n" + "\n".join(warnings[:40]))[:24000]
           print("::error::" + msg.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
           PY
+      - name: Coverage summary (no threshold gate yet)
+        if: steps.detect.outputs.relevant == 'true' && matrix.elixir == '1.19'
+        run: mix test --cover 2>&1 | tail -n 60
       - name: Build the escript
         if: steps.detect.outputs.relevant == 'true'
         run: mix escript.build
