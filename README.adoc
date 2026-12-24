@@ -255,7 +255,7 @@ mix escript.build
   --platform github \
   --dry-run
 
-# Run the engine: MCP on stdin/stdout, HTTP intake on 127.0.0.1:7722
+# Run the engine: MCP on stdin/stdout, HTTP intake on 127.0.0.1:49722
 ./feedback-o-tron serve
 ----
 
@@ -464,12 +464,14 @@ That opens two doors:
 * *MCP* on stdin/stdout, for Claude Code and any other MCP host. With this
   door open the process exits when stdin closes, so a host that goes away
   does not leave an orphan behind.
-* *HTTP intake* on `127.0.0.1:7722`, for `boj` and local tools.
+* *HTTP intake* on `127.0.0.1:49722`, for `boj` and local tools.
   `GET /health` answers
   `{"status":"ok","service":"feedback-o-tron","intake":"http"}`.
 
 Close either one: `--no-stdio`, `--no-http`. Closing both is an error —
-there would be nothing to serve. `--http-port N` moves the intake;
+there would be nothing to serve. If 49722 is already occupied, the intake
+falls back exactly once to 17322, announced loudly; if both are occupied,
+startup fails naming both. No random port, ever. `--http-port N` moves the intake;
 `FEEDBACK_O_TRON_HTTP_PORT` and `FEEDBACK_O_TRON_HTTP_BIND` do the same from
 the environment.
 

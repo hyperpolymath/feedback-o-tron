@@ -26,10 +26,12 @@ defmodule FeedbackATron.Application do
         System.get_env()
       )
 
-    children = core_children() ++ FeedbackATron.Doors.children(doors)
-
     opts = [strategy: :one_for_one, name: FeedbackATron.Supervisor]
-    Supervisor.start_link(children, opts)
+
+    case FeedbackATron.Doors.start_supervisor(doors, core_children(), opts) do
+      {:ok, pid, _port_used} -> {:ok, pid}
+      {:error, reason} -> {:error, reason}
+    end
   end
 
   defp core_children do

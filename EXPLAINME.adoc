@@ -35,7 +35,7 @@ This is achieved through six submitters (GitHub, GitLab, Bitbucket, Codeberg, Bu
 
 Follows the hyperpolymath ABI/FFI repo layout (Idris2 spec + Zig bridge). To be precise about what that means here: the Idris2 side is a real, proof-carrying contract spec (`Contract.idr`), the Elixir `FormValidator` enforces the same rules at runtime, and the Zig FFI bridge is a stub — the Submitter does **not** call Idris2-compiled code or `proven` types at any FFI boundary.
 
-Also integrates with boj-server (cartridge system) — but feedback-o-tron is **not** a cartridge itself. The engine is wrapped by the `bug-filing-mcp` cartridge in `boj-server-cartridges`, which forwards requests over the engine's localhost HTTP intake (`127.0.0.1:7722`). The similarly named `feedback-mcp` cartridge is an unrelated sentiment counter that merely shares the name (see `docs/AUTONOMOUS-BUG-PIPELINE.adoc` §5).
+Also integrates with boj-server (cartridge system) — but feedback-o-tron is **not** a cartridge itself. The engine is wrapped by the `bug-filing-mcp` cartridge in `boj-server-cartridges`, which forwards requests over the engine's localhost HTTP intake (`127.0.0.1:49722`). The similarly named `feedback-mcp` cartridge is an unrelated sentiment counter that merely shares the name (see `docs/AUTONOMOUS-BUG-PIPELINE.adoc` §5).
 
 == File Map
 
@@ -51,7 +51,7 @@ Also integrates with boj-server (cartridge system) — but feedback-o-tron is **
 | `elixir-mcp/lib/feedback_a_tron/audit_log.ex` | JSON-lines audit trail; records all submissions (success, failure, dry-run)
 | `elixir-mcp/lib/feedback_a_tron/network_verifier.ex` | Network checks: latency, DNS, TLS, DNSSEC, BGP/RPKI (opt-in via Hydrator `network_probe`)
 | `elixir-mcp/lib/feedback_a_tron/synthesis/` | Synthesis Engine: TemplateFetcher/Cache, IntentClassifier, Hydrator, Research, Synthesizer, FormValidator, FormRenderer
-| `elixir-mcp/lib/feedback_a_tron/http_intake/router.ex` | Optional localhost HTTP intake (`:7722`) — the boj `bug-filing-mcp` cartridge wire
+| `elixir-mcp/lib/feedback_a_tron/http_intake/router.ex` | Optional localhost HTTP intake (`:49722`) — the boj `bug-filing-mcp` cartridge wire
 | `src/abi/FeedbackOTron/Contract.idr` | Idris2-verified contract spec for form validation (total, proof-carrying; mirrored by FormValidator)
 | `ffi/zig/src/main.zig` | Zig FFI bridge — currently a stub; no FFI enforcement
 | `elixir-mcp/test/deduplicator_test.exs` | Deduplicator tests: exact, fuzzy, substring matching

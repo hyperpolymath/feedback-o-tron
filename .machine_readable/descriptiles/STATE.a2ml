@@ -17,7 +17,7 @@ phase = "SP1b runnable product; SP2-SP8 outstanding"
 [components]
 cli = "100%"
 mcp-server = "3 tools registered (submit_feedback, research_feedback, synthesize_feedback); migration_observe is written but not registered"
-http-intake = "Bandit on 127.0.0.1:7722, off unless FEEDBACK_O_TRON_HTTP=1; opened by FeedbackATron.Doors"
+http-intake = "Bandit on 127.0.0.1:49722, off unless FEEDBACK_O_TRON_HTTP=1; opened by FeedbackATron.Doors"
 synthesis-engine = "done (this PR: TemplateFetcher, TemplateCache, IntentClassifier, Hydrator, Research, Synthesizer, FormValidator, FormRenderer, TextSimilarity)"
 channels-github = "100%"
 channels-gitlab = "90%"
