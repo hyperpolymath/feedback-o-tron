@@ -9,7 +9,6 @@ image:https://img.shields.io/badge/Idris2-contract_spec_%2B_runtime_validation-p
 
 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 v1.0.0 core (experimental adapters), 2026-09-14
-:toc: macro
 :icons: font
 :source-highlighter: rouge
 :experimental:
@@ -19,9 +18,8 @@ v1.0.0 core (experimental adapters), 2026-09-14
 
 image:https://img.shields.io/badge/Validated-2%20Real%20Bugs%20Filed-brightgreen[Real World Tested]
 
-toc::[]
 
-== Goal
+== What it is
 
 Feedback should be **fluid for the sender and shaped for the receiver**.
 
@@ -31,184 +29,23 @@ Feedback should be **fluid for the sender and shaped for the receiver**.
 * **Research before filing** — existing forge issues are searched and the local submission history is dedup-checked *before* anything is filed; fields only the user can answer return as `open_questions` for an interactive loop (see <<mcp-tools,the three MCP tools>>).
 * **Foundational sorting** — deduplication plus text similarity means recurring themes are recognized as recurring patterns, while one-offs are treated as one-offs.
 
-[TIP]
-====
-**AI-Assisted Install:** Just tell any AI: +
-`Set up feedback-o-tron from https://github.com/hyperpolymath/feedback-o-tron` +
-It reads this repo, asks a few questions, and does everything. <<ai-install,Details below>>.
-====
 
-[[ai-install]]
-== AI-Assisted Installation (Recommended)
-
-=== Just Say It
-
-**You don't need to read this README.** Just say this to any AI assistant:
-
-[source,text]
-----
-Set up feedback-o-tron from https://github.com/hyperpolymath/feedback-o-tron
-----
-
-**The URL is the spec, but consent is the boundary.** The AI fetches this repo, reads `docs/AI_INSTALLATION_GUIDE.adoc` inside it, and can install and configure the tool. It must not create, read out, or store your credentials without your explicit approval, and installing the tool never authorises it to file anything: only a human at a terminal, after reading the whole payload, can send a report.
-
-Any AI that can read a URL and run commands (or generate commands for you to paste) can do this. The guide inside the repo tells the AI everything -- your system config, your preferences, none of that needs to be in the prompt.
-
-The AI handles:
-
-* Checking and installing prerequisites (Elixir, Erlang, Git)
-* Cloning, building, and installing the CLI
-* Walking you through credential creation for your platforms
-* Configuring MCP integration (if you use Claude Code)
-* Running a verification test
-* Showing you how to use it
-
-=== Other Ways to Say It
-
-If your AI already knows about feedback-o-tron (e.g. it can search the web), shorter versions work:
-
-* "Set up feedback-o-tron for automated bug reporting"
-* "Install feedback-o-tron and configure it for GitHub and Bugzilla"
-* "Help me set up feedback-o-tron as an MCP server for Claude Code"
-
-If it doesn't know the project, just include the URL:
-
-* "Set up https://github.com/hyperpolymath/feedback-o-tron on my machine"
-* "I want automated bug filing -- install from https://github.com/hyperpolymath/feedback-o-tron"
-
-=== What You'll Be Asked
-
-Your AI will ask you:
-
-1. **Which platforms?** (GitHub, GitLab, Bugzilla, Codeberg, Bitbucket, Email)
-2. **Privacy confirmation** -- what the tool does with your credentials
-3. **Credential creation** -- the AI tells you where to click, you paste the token back
-
-That's it. Everything else is automatic.
-
-=== Privacy & Security Notice
+== Consent boundary
 
 [IMPORTANT]
 ====
-**What feedback-o-tron does:**
-
-* Sends bug reports to platforms you configure
-* Uses API tokens you provide (environment variables first; it also reads `~/.netrc` and `~/.config/feedback-a-tron/credentials.toml` if present — see the note below)
-* Logs all operations locally (JSON-lines audit trail)
-* Deduplicates to prevent submitting the same bug twice
-
-**What feedback-o-tron does NOT do:**
-
-* Collect analytics or telemetry
-* Send data anywhere except your configured platforms
-* Submit bugs without your explicit terminal consent (MCP and HTTP doors never send; they return a draft for you to confirm)
-
-NOTE: File-based credentials are read if you have them (`~/.netrc`, `~/.config/feedback-a-tron/credentials.toml`); feedback-o-tron does not write tokens to files itself. Whether the file store stays is an open owner decision — until it is ruled on, this README states the behaviour as it is rather than promising env-only.
-
-**You control everything:** which platforms, dry-run mode, full audit trail, uninstall anytime.
+Agent-facing doors (MCP and HTTP intake) **never send**. They draft, research, and return a payload for a human. Only a human at a terminal, after reading the whole payload and typing `y`, can file a report. There is no `--yes`. Installing the tool never authorises filing anything, and credentials must never be created, read out, or stored by an AI without explicit approval.
 ====
 
-=== After Install
+== Install
 
-Once your AI finishes, you can:
-
-[source,bash]
-----
-# File a bug (or just tell your AI to do it)
-feedback-o-tron submit --repo "owner/repo" --title "Bug" --body "Details" --platform github
-
-# Dry-run (safe test)
-feedback-o-tron submit --repo "test" --title "Test" --body "Test" --dry-run
-
-# Or with Claude Code MCP integration, just say:
-# "File a bug about the crash in maliit-keyboard on Fedora Bugzilla"
-----
-
-=== Uninstall
-
-Tell your AI: "Remove feedback-o-tron from my system"
-
-=== Troubleshooting
-
-[cols="1,3"]
-|===
-|Problem |Solution
-
-|"elixir: command not found"
-|Install Elixir from your distribution first: `dnf install elixir`, `apt install elixir`, `brew install elixir`. See link:docs/AI_INSTALLATION_GUIDE.adoc[the installation guide] for every route.
-
-|"401 Unauthorized"
-|The token is expired or lacks scopes. For GitHub, `gh auth login` and let the CLI hold the token. If it still 401s, check for a stale token in the environment first: a `GITHUB_TOKEN` or `GH_TOKEN` exported in your shell wins over the gh CLI, so `gh auth login` can succeed while an old environment variable keeps being sent. `test -n "$GITHUB_TOKEN" && echo set` to check whether one is set (never print the value itself), `unset GITHUB_TOKEN` to stop sending it.
-
-|"duplicate detected"
-|The deduplicator found an existing report. Read it first; if it is genuinely different, change the title so it is.
-|===
-
-[[manual-installation]]
-For manual installation without AI assistance, see the <<manual-quick-start,Manual Quick Start>> section below.
-
-'''
-
-== Overview
-
-feedback-o-tron lets AI agents draft and research bug reports across multiple platforms, and lets a human file them after explicit terminal consent. No agent-facing door sends on its own. Validated on 2026-02-07 with 2 real bugs filed to Fedora Bugzilla:
-
-* https://bugzilla.redhat.com/show_bug.cgi?id=2437503[Bug #2437503]: maliit-keyboard crash loop (SIGABRT)
-* https://bugzilla.redhat.com/show_bug.cgi?id=2437504[Bug #2437504]: xwaylandvideobridge portal error
-
-Payload validation is stated twice, deliberately: an **Idris2-verified contract spec** (`src/abi/FeedbackOTron/Contract.idr`) defines the issue-form rules with machine-checked proofs, and `FeedbackATron.Synthesis.FormValidator` enforces the *same* rules as the **Elixir runtime validation boundary**. See link:PROOF-NEEDS.md[PROOF-NEEDS.md] for what remains (full FFI enforcement is follow-up work).
-
-=== Key Features
-
-* **Multi-platform submission**: 14 channel adapters (GitHub, GitLab, Bitbucket, Codeberg, Bugzilla, Email, Discord, Discourse, Jira, Mailman, Matrix, NNTP, Reddit, SourceHut). Validated with real filings: Bugzilla. The rest are implemented and mock-tested, not yet proven with live filings — treat them as experimental until receipted.
-* **Bugzilla REST API**: Full support for product/component/version targeting
-* **Synthesis Engine**: shapes raw feedback to the receiver's own issue-form template (research → synthesize → submit loop, agent-in-the-loop)
-* **Deduplication**: Prevents duplicate submissions using fuzzy matching (Levenshtein distance); successful submissions are recorded so recurring themes are recognized as recurring
-* **Verified contract**: Idris2-verified contract spec (src/abi) + Elixir runtime validation boundary (FormValidator)
-* **Multiple credentials**: if several credentials for one platform are configured, the engine round-robins between them. This must never be used to evade a platform rate limit: when a platform says stop, stop and wait for the reset. See the rate-limit note under Platform-Specific Errors.
-* **Audit logging**: Complete JSON-lines format record of all operations
-* **MCP integration**: Works as Claude Code tool or standalone CLI
-* **CLI mode**: Standalone escript for batch operations and testing
-
-[[quick-start-ai-agents]]
-== Quick Start for AI Agents
-
-=== Zero-Knowledge Setup Prompt
-
-Copy-paste this prompt to **any LLM or SLM** (Claude, ChatGPT, Gemini, local models) to automatically configure feedback-o-tron:
-
-[source,text]
-----
-I need you to set up feedback-o-tron, an agent-drafted, human-consented bug reporting tool. Here's what you need to do:
-
-1. Clone the repository from https://github.com/hyperpolymath/feedback-o-tron
-2. Navigate to the elixir-mcp directory
-3. Run `mix deps.get` to install dependencies
-4. Build the escript with `mix escript.build`
-5. Test with dry-run: `./feedback-o-tron submit --repo "test/repo" --title "Test" --body "Test body" --platform github --dry-run`
-6. Set up credentials:
-   - For GitHub: export GITHUB_TOKEN=ghp_your_token
-   - For Bugzilla: export BUGZILLA_API_KEY=your_api_key
-7. Register it as an MCP server:
-   claude mcp add feedback-o-tron \
-     -e GITHUB_TOKEN="$GITHUB_TOKEN" \
-     -- /full/path/to/feedback-o-tron serve
-
-After setup, drafting a report is yours to run and mine to confirm:
-
-  ./feedback-o-tron submit --repo "owner/repo" --title "..." --body "..." --platform github
-
-The command prints the entire payload and waits for a typed "y". I type
-it, not you — with no terminal the command refuses and exits 3. Add
---dry-run to see the payload and send nothing.
-
-Project status is in .machine_readable/descriptiles/STATE.a2ml.
-----
-
-The AI agent will read this prompt and execute all setup steps automatically.
+[TIP]
+====
+**AI-assisted install:** tell any AI: `Set up feedback-o-tron from https://github.com/hyperpolymath/feedback-o-tron` — it reads link:docs/AI_INSTALLATION_GUIDE.adoc[the installation guide] in this repo. Details, privacy notice, and troubleshooting are in the collapsed AI-Assisted Installation section below.
+====
 
 [[manual-quick-start]]
-=== Manual Quick Start
+=== Manual install and quickstart
 
 Four things must be installed before the clone: Git, Elixir 1.17 or newer,
 Erlang/OTP 27 or newer, and the GitHub CLI (`gh`). A bare container or a
@@ -256,7 +93,214 @@ mix escript.build
 ./feedback-o-tron serve
 ----
 
-== Validation Status (2026-02-07)
+== Licence
+
+Code is licensed under MPL-2.0; prose and documentation under CC-BY-SA-4.0. See NOTICE and the LICENSES/ directory, and link:LICENSE.txt[LICENSE.txt] for details.
+
+== Read more
+
+* link:EXPLAINME.adoc[EXPLAINME.adoc] — the honest per-component account
+* link:wiki/Home.md[BerryWiki] — four audiences: link:wiki/For-Users.md[users], link:wiki/For-Platform-Maintainers.md[platform maintainers], link:wiki/For-Developers.md[developers], link:wiki/For-Theorists.md[theorists]
+* link:docs/AI_INSTALLATION_GUIDE.adoc[AI installation guide] · link:TOPOLOGY.md[TOPOLOGY.md] · link:TEST-EVIDENCE.adoc[TEST-EVIDENCE.adoc]
+
+Everything below is the full detail, collapsed so this page stays readable. Open only the box you need.
+
+[[ai-install]]
+.AI-Assisted Installation (Recommended) — full guide, privacy notice, uninstall, install troubleshooting
+[%collapsible]
+======
+
+[discrete]
+==== Just Say It
+
+**You don't need to read this README.** Just say this to any AI assistant:
+
+[source,text]
+----
+Set up feedback-o-tron from https://github.com/hyperpolymath/feedback-o-tron
+----
+
+**The URL is the spec, but consent is the boundary.** The AI fetches this repo, reads `docs/AI_INSTALLATION_GUIDE.adoc` inside it, and can install and configure the tool. It must not create, read out, or store your credentials without your explicit approval, and installing the tool never authorises it to file anything: only a human at a terminal, after reading the whole payload, can send a report.
+
+Any AI that can read a URL and run commands (or generate commands for you to paste) can do this. The guide inside the repo tells the AI everything -- your system config, your preferences, none of that needs to be in the prompt.
+
+The AI handles:
+
+* Checking and installing prerequisites (Elixir, Erlang, Git)
+* Cloning, building, and installing the CLI
+* Walking you through credential creation for your platforms
+* Configuring MCP integration (if you use Claude Code)
+* Running a verification test
+* Showing you how to use it
+
+[discrete]
+==== Other Ways to Say It
+
+If your AI already knows about feedback-o-tron (e.g. it can search the web), shorter versions work:
+
+* "Set up feedback-o-tron for automated bug reporting"
+* "Install feedback-o-tron and configure it for GitHub and Bugzilla"
+* "Help me set up feedback-o-tron as an MCP server for Claude Code"
+
+If it doesn't know the project, just include the URL:
+
+* "Set up https://github.com/hyperpolymath/feedback-o-tron on my machine"
+* "I want automated bug filing -- install from https://github.com/hyperpolymath/feedback-o-tron"
+
+[discrete]
+==== What You'll Be Asked
+
+Your AI will ask you:
+
+1. **Which platforms?** (GitHub, GitLab, Bugzilla, Codeberg, Bitbucket, Email)
+2. **Privacy confirmation** -- what the tool does with your credentials
+3. **Credential creation** -- the AI tells you where to click, you paste the token back
+
+That's it. Everything else is automatic.
+
+[discrete]
+==== Privacy & Security Notice
+
+[IMPORTANT]
+====
+**What feedback-o-tron does:**
+
+* Sends bug reports to platforms you configure
+* Uses API tokens you provide (environment variables first; it also reads `~/.netrc` and `~/.config/feedback-a-tron/credentials.toml` if present — see the note below)
+* Logs all operations locally (JSON-lines audit trail)
+* Deduplicates to prevent submitting the same bug twice
+
+**What feedback-o-tron does NOT do:**
+
+* Collect analytics or telemetry
+* Send data anywhere except your configured platforms
+* Submit bugs without your explicit terminal consent (MCP and HTTP doors never send; they return a draft for you to confirm)
+
+NOTE: File-based credentials are read if you have them (`~/.netrc`, `~/.config/feedback-a-tron/credentials.toml`); feedback-o-tron does not write tokens to files itself. Whether the file store stays is an open owner decision — until it is ruled on, this README states the behaviour as it is rather than promising env-only.
+
+**You control everything:** which platforms, dry-run mode, full audit trail, uninstall anytime.
+====
+
+[discrete]
+==== After Install
+
+Once your AI finishes, you can:
+
+[source,bash]
+----
+# File a bug (or just tell your AI to do it)
+feedback-o-tron submit --repo "owner/repo" --title "Bug" --body "Details" --platform github
+
+# Dry-run (safe test)
+feedback-o-tron submit --repo "test" --title "Test" --body "Test" --dry-run
+
+# Or with Claude Code MCP integration, just say:
+# "File a bug about the crash in maliit-keyboard on Fedora Bugzilla"
+----
+
+[discrete]
+==== Uninstall
+
+Tell your AI: "Remove feedback-o-tron from my system"
+
+[discrete]
+==== Troubleshooting
+
+[cols="1,3"]
+|===
+|Problem |Solution
+
+|"elixir: command not found"
+|Install Elixir from your distribution first: `dnf install elixir`, `apt install elixir`, `brew install elixir`. See link:docs/AI_INSTALLATION_GUIDE.adoc[the installation guide] for every route.
+
+|"401 Unauthorized"
+|The token is expired or lacks scopes. For GitHub, `gh auth login` and let the CLI hold the token. If it still 401s, check for a stale token in the environment first: a `GITHUB_TOKEN` or `GH_TOKEN` exported in your shell wins over the gh CLI, so `gh auth login` can succeed while an old environment variable keeps being sent. `test -n "$GITHUB_TOKEN" && echo set` to check whether one is set (never print the value itself), `unset GITHUB_TOKEN` to stop sending it.
+
+|"duplicate detected"
+|The deduplicator found an existing report. Read it first; if it is genuinely different, change the title so it is.
+|===
+
+[[manual-installation]]
+For manual installation without AI assistance, see the <<manual-quick-start,Manual Quick Start>> section below.
+
+'''
+
+======
+
+.Overview and key features
+[%collapsible]
+======
+
+feedback-o-tron lets AI agents draft and research bug reports across multiple platforms, and lets a human file them after explicit terminal consent. No agent-facing door sends on its own. Validated on 2026-02-07 with 2 real bugs filed to Fedora Bugzilla:
+
+* https://bugzilla.redhat.com/show_bug.cgi?id=2437503[Bug #2437503]: maliit-keyboard crash loop (SIGABRT)
+* https://bugzilla.redhat.com/show_bug.cgi?id=2437504[Bug #2437504]: xwaylandvideobridge portal error
+
+Payload validation is stated twice, deliberately: an **Idris2-verified contract spec** (`src/abi/FeedbackOTron/Contract.idr`) defines the issue-form rules with machine-checked proofs, and `FeedbackATron.Synthesis.FormValidator` enforces the *same* rules as the **Elixir runtime validation boundary**. See link:PROOF-NEEDS.md[PROOF-NEEDS.md] for what remains (full FFI enforcement is follow-up work).
+
+[discrete]
+==== Key Features
+
+* **Multi-platform submission**: 14 channel adapters (GitHub, GitLab, Bitbucket, Codeberg, Bugzilla, Email, Discord, Discourse, Jira, Mailman, Matrix, NNTP, Reddit, SourceHut). Validated with real filings: Bugzilla. The rest are implemented and mock-tested, not yet proven with live filings — treat them as experimental until receipted.
+* **Bugzilla REST API**: Full support for product/component/version targeting
+* **Synthesis Engine**: shapes raw feedback to the receiver's own issue-form template (research → synthesize → submit loop, agent-in-the-loop)
+* **Deduplication**: Prevents duplicate submissions using fuzzy matching (Levenshtein distance); successful submissions are recorded so recurring themes are recognized as recurring
+* **Verified contract**: Idris2-verified contract spec (src/abi) + Elixir runtime validation boundary (FormValidator)
+* **Multiple credentials**: if several credentials for one platform are configured, the engine round-robins between them. This must never be used to evade a platform rate limit: when a platform says stop, stop and wait for the reset. See the rate-limit note under Platform-Specific Errors.
+* **Audit logging**: Complete JSON-lines format record of all operations
+* **MCP integration**: Works as Claude Code tool or standalone CLI
+* **CLI mode**: Standalone escript for batch operations and testing
+
+[[quick-start-ai-agents]]
+
+======
+
+.Quick Start for AI Agents — zero-knowledge setup prompt
+[%collapsible]
+======
+
+[discrete]
+==== Zero-Knowledge Setup Prompt
+
+Copy-paste this prompt to **any LLM or SLM** (Claude, ChatGPT, Gemini, local models) to automatically configure feedback-o-tron:
+
+[source,text]
+----
+I need you to set up feedback-o-tron, an agent-drafted, human-consented bug reporting tool. Here's what you need to do:
+
+1. Clone the repository from https://github.com/hyperpolymath/feedback-o-tron
+2. Navigate to the elixir-mcp directory
+3. Run `mix deps.get` to install dependencies
+4. Build the escript with `mix escript.build`
+5. Test with dry-run: `./feedback-o-tron submit --repo "test/repo" --title "Test" --body "Test body" --platform github --dry-run`
+6. Set up credentials:
+   - For GitHub: export GITHUB_TOKEN=ghp_your_token
+   - For Bugzilla: export BUGZILLA_API_KEY=your_api_key
+7. Register it as an MCP server:
+   claude mcp add feedback-o-tron \
+     -e GITHUB_TOKEN="$GITHUB_TOKEN" \
+     -- /full/path/to/feedback-o-tron serve
+
+After setup, drafting a report is yours to run and mine to confirm:
+
+  ./feedback-o-tron submit --repo "owner/repo" --title "..." --body "..." --platform github
+
+The command prints the entire payload and waits for a typed "y". I type
+it, not you — with no terminal the command refuses and exits 3. Add
+--dry-run to see the payload and send nothing.
+
+Project status is in .machine_readable/descriptiles/STATE.a2ml.
+----
+
+The AI agent will read this prompt and execute all setup steps automatically.
+
+Manual installation is in the short front section above.
+
+======
+
+.Validation Status (2026-02-07)
+[%collapsible]
+======
 
 **v1.0.0 core validated in the real world** — the submission core works end-to-end; other parts of the system are newer or still in progress (see link:TOPOLOGY.md[TOPOLOGY.md] for the honest per-component dashboard).
 
@@ -286,11 +330,14 @@ Validated on 2026-02-07:
 * TCP mode available (line-delimited JSON-RPC), off by default; enable with `FEEDBACK_A_TRON_MCP_TCP=1`, port 7979 (`FEEDBACK_A_TRON_MCP_TCP_PORT`), loopback only
 * Systemd service files included for daemon mode
 
+======
 
+.Usage — CLI, Elixir library, and the three MCP tools
+[%collapsible]
+======
 
-== Usage
-
-=== As Standalone CLI
+[discrete]
+==== As Standalone CLI
 
 [source,bash]
 ----
@@ -309,7 +356,7 @@ Validated on 2026-02-07:
   --body "Package: maliit-keyboard\nCrashes with SIGABRT..." \
   --platform bugzilla \
   --component "maliit-keyboard" \
-  --version "43"
+  --version "45"
 
 # Multi-platform submission
 ./feedback-o-tron submit \
@@ -334,7 +381,8 @@ Validated on 2026-02-07:
 ./feedback-o-tron --help
 ----
 
-=== As Elixir Library
+[discrete]
+==== As Elixir Library
 
 [source,elixir]
 ----
@@ -365,7 +413,8 @@ FeedbackATron.Deduplicator.check(%{title: "...", body: "..."})
 ----
 
 [[mcp-tools]]
-=== As MCP Tools (Claude Code)
+[discrete]
+==== As MCP Tools (Claude Code)
 
 The MCP server exposes **three** feedback tools, designed as an interactive loop:
 
@@ -447,7 +496,11 @@ the host's own settings file):
 }
 ----
 
-== Running the engine
+======
+
+.Running the engine — MCP and HTTP intake doors
+[%collapsible]
+======
 
 One command runs everything in one OS process:
 
@@ -477,20 +530,26 @@ whole payload — every field, exactly as it will be sent — and waits. If
 stdin is not a terminal it refuses and exits 3. There is no `--yes`; use
 `--dry-run` to preview.
 
-== Formal Specification with Idris2
+======
+
+.Formal Specification with Idris2
+[%collapsible]
+======
 
 feedback-o-tron ships an **Idris2-verified contract spec** (`src/abi/FeedbackOTron/Contract.idr`) paired with an **Elixir runtime validation boundary** (`FeedbackATron.Synthesis.FormValidator`). The Idris2 module states the issue-form validation rules once, totally (`%default total`, no `believe_me`, no `postulate`), and proves that `validate` enforces them — completeness (every required field answered), no unknown answer keys, dropdown answers constrained to declared options, and answers-preserved. Its `ValidPayload` type has a private constructor, so the only way to obtain one is through `validate`. The Elixir module enforces the same rules at runtime on every template-shaped submission.
 
 NOTE: The original template ABI files (Types.idr, Layout.idr, Foreign.idr) were removed on 2026-03-29 as they contained only scaffolding. `Contract.idr` replaced them with a real, proof-carrying spec. What does **not** exist yet: FFI-level enforcement — the Zig FFI bridge remains a stub, and the Elixir core does not call into Idris2-compiled code. The contract is a spec the runtime mirrors, not a boundary the payload physically crosses. See link:PROOF-NEEDS.md[PROOF-NEEDS.md] for status.
 
-=== Planned Proofs (beyond Contract.idr)
+[discrete]
+==== Planned Proofs (beyond Contract.idr)
 
 * **Deduplication correctness**: Prove the deduplicator never drops unique entries
 * **Submission atomicity**: Prove submissions fully succeed or fully fail
 * **Memory layout**: Dependent type proofs for ABI layout correctness
 * **Rate limiting fairness**: Prove rate limiting does not permanently block legitimate users
 
-=== Integration with Proven Repo
+[discrete]
+==== Integration with Proven Repo
 
 Could in future leverage modules from the https://github.com/hyperpolymath/proven[proven] repo, which is partly proven and honestly labelled: some properties are machine-checked, many files still owe proofs, and it is not a fully verified library:
 
@@ -512,7 +571,11 @@ Elixir/BEAM (Runtime)                     [FormValidator mirrors the spec, today
 
 Full FFI enforcement would make the contract a boundary the payload physically crosses, rather than a spec the runtime mirrors.
 
-== Architecture
+======
+
+.Architecture
+[%collapsible]
+======
 
 See link:TOPOLOGY.md[TOPOLOGY.md] for a visual architecture map and completion dashboard.
 
@@ -548,7 +611,7 @@ See link:TOPOLOGY.md[TOPOLOGY.md] for a visual architecture map and completion d
 │                   Credentials                               │
 │  - Environment variables (GITHUB_TOKEN, BUGZILLA_API_KEY)  │
 │  - CLI configs (gh, glab)                                  │
-│  - Rotation for rate limit avoidance                       │
+│  - Round-robin; never evade rate limits                       │
 ├─────────────────────────────────────────────────────────────┤
 │  Idris2 contract spec (src/abi/FeedbackOTron/Contract.idr)  │
 │  - Issue-form validation rules, machine-checked proofs     │
@@ -557,9 +620,14 @@ See link:TOPOLOGY.md[TOPOLOGY.md] for a visual architecture map and completion d
 └─────────────────────────────────────────────────────────────┘
 ----
 
-== Setup for Different LLMs
+======
 
-=== Claude Code (Anthropic)
+.Setup for Different LLMs
+[%collapsible]
+======
+
+[discrete]
+==== Claude Code (Anthropic)
 
 1. Register the server:
 +
@@ -573,7 +641,8 @@ claude mcp add feedback-o-tron \
 2. Restart Claude Code
 3. Use the tools: `research_feedback` → `synthesize_feedback` → `submit_feedback` (see <<mcp-tools>>)
 
-=== ChatGPT / GPT-4 (OpenAI)
+[discrete]
+==== ChatGPT / GPT-4 (OpenAI)
 
 Use as CLI tool with GPT Code Interpreter or via API:
 
@@ -585,7 +654,8 @@ Use as CLI tool with GPT Code Interpreter or via API:
 
 Or integrate via API wrapper.
 
-=== Gemini (Google)
+[discrete]
+==== Gemini (Google)
 
 Use as CLI tool:
 
@@ -595,7 +665,8 @@ Use as CLI tool:
 ./feedback-o-tron submit --repo "..." --title "..." --body "..." --platform bugzilla --component "..." --version "..."
 ----
 
-=== Local SLMs (Ollama, LM Studio, etc.)
+[discrete]
+==== Local SLMs (Ollama, LM Studio, etc.)
 
 1. Install feedback-o-tron as escript
 2. Expose via function calling or tool use API
@@ -624,9 +695,14 @@ Example function definition:
 }
 ----
 
-== Troubleshooting
+======
 
-=== Build Errors
+.Troubleshooting
+[%collapsible]
+======
+
+[discrete]
+==== Build Errors
 
 **Error**: `Could not generate escript, module Elixir.FeedbackATron.CLI could not be loaded`
 
@@ -638,7 +714,8 @@ Example function definition:
 * **Cause**: Mix module not available in compiled escript
 * **Fix**: Use `Application.get_env(:feedback_a_tron, :env)` instead
 
-=== Credential Issues
+[discrete]
+==== Credential Issues
 
 **Error**: `{:error, :no_credentials}`
 
@@ -658,7 +735,8 @@ curl -H "Authorization: Bearer $BUGZILLA_API_KEY" \
   https://bugzilla.redhat.com/rest/bug/2437503
 ----
 
-=== Platform-Specific Errors
+[discrete]
+==== Platform-Specific Errors
 
 **Bugzilla**: `There is no component named 'X' in the 'Y' product`
 
@@ -669,14 +747,19 @@ curl -H "Authorization: Bearer $BUGZILLA_API_KEY" \
 
 * **Fix**: Wait for the rate limit reset. Do not rotate credentials to get around a rate limit; that evades a platform control and can get accounts suspended.
 
-=== Deduplication
+[discrete]
+==== Deduplication
 
 **Error**: `binary_part` out of range
 
 * **Fixed in v1.0.0**: Body normalization now happens before slicing
 * Upgrade to latest version
 
-== Network Verification
+======
+
+.Network Verification
+[%collapsible]
+======
 
 Before and after submission, FeedbackOTron verifies:
 
@@ -692,9 +775,14 @@ Before and after submission, FeedbackOTron verifies:
 | BGP origin | Detect route hijacking
 |===
 
-== Configuration
+======
 
-=== Credentials
+.Configuration — credentials and platform options
+[%collapsible]
+======
+
+[discrete]
+==== Credentials
 
 Environment variables (recommended):
 
@@ -731,7 +819,8 @@ export FEEDBACK_EMAIL_TO=bugs@example.com
 * `~/.config/gh/hosts.yml` (GitHub)
 * `~/.config/glab-cli/config.yml` (GitLab)
 
-=== Platform-Specific Options
+[discrete]
+==== Platform-Specific Options
 
 **Bugzilla:**
 
@@ -744,7 +833,7 @@ export FEEDBACK_EMAIL_TO=bugs@example.com
   --body "..." \
   --platform bugzilla \
   --component "maliit-keyboard" \  # Required: package/component name
-  --version "43"                   # Required: version (or "rawhide")
+  --version "45"                   # Required: version (or "rawhide")
 ----
 
 Default values:
@@ -755,9 +844,14 @@ Default values:
 * OS: "Linux"
 * Platform: "x86_64"
 
-== Testing
+======
 
-=== Unit Tests
+.Testing
+[%collapsible]
+======
+
+[discrete]
+==== Unit Tests
 
 [source,bash]
 ----
@@ -772,7 +866,8 @@ mix test
 * Credentials: Environment variables, CLI config loading
 * Audit log: Event recording, JSON-lines format
 
-=== Integration Tests
+[discrete]
+==== Integration Tests
 
 **Dry-run mode** (no actual submission):
 
@@ -792,7 +887,8 @@ Expected output:
   [DRY RUN] github: Would submit
 ----
 
-=== Real-World Validation
+[discrete]
+==== Real-World Validation
 
 **Production bugs filed (2026-02-07):**
 
@@ -816,9 +912,14 @@ Both bugs demonstrate end-to-end workflow:
 * Received bug IDs and URLs
 * Audit logs recorded all operations
 
-== Future Enhancements
+======
 
-=== Proven Repo Integration
+.Future Enhancements
+[%collapsible]
+======
+
+[discrete]
+==== Proven Repo Integration
 
 The https://github.com/hyperpolymath/proven[proven] repository contains Idris2 modules at varying proof maturity (partly proven, with owed theorems) that could in future enhance feedback-o-tron:
 
@@ -861,7 +962,11 @@ parseJSON : (schema : JSONSchema) -> String -> Either ParseError (JSONValue sche
 * Mathematical verification of deduplication algorithms
 * Fair, limit-respecting credential handling
 
-== Mirrors
+======
+
+.Mirrors
+[%collapsible]
+======
 
 GitHub is the only verified canonical home. Earlier revisions listed GitLab, Bitbucket, and Codeberg mirrors; public checks on 2026-12-24 found Bitbucket and Codeberg returning 404 and GitLab redirecting to sign-in (unverifiable), so those claims are removed until a mirror is receipted.
 
@@ -872,17 +977,19 @@ GitHub is the only verified canonical home. Earlier revisions listed GitLab, Bit
 | GitHub (primary, canonical) | {url-github}
 |===
 
-== License
+======
 
-Code is licensed under MPL-2.0; prose and documentation under CC-BY-SA-4.0. See NOTICE and the LICENSES/ directory.
-
-See link:LICENSE.txt[LICENSE.txt] for details.
-
-== Contributing
+.Contributing
+[%collapsible]
+======
 
 See link:.github/CONTRIBUTING.md[.github/CONTRIBUTING.md].
 
-== OPSM Link
+======
+
+.OPSM Link
+[%collapsible]
+======
 
 [source]
 ----
@@ -894,3 +1001,6 @@ feedback-o-tron (feedback capture for OPSM, opt-in only)
 ----
 
 OPSM is named here as the intended consumer of opt-in feedback capture. No OPSM integration code ships in this repo today: nothing is sent to OPSM, and any future link must preserve the same human-consent boundary as every other door. If that changes, this section must name the exact interface and receipt it.
+
+======
+
