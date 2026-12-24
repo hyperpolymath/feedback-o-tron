@@ -23,16 +23,20 @@ defmodule FeedbackATron.SendPathTest do
 
     for name <- names, name != "PATH", do: System.delete_env(name)
     Deduplicator.clear()
-    Enum.each(Map.keys(Channel.registry()), &RateLimiter.reset/1)
+    reset_cooldowns()
 
     on_exit(fn ->
       System.put_env(env)
       Req.default_options(req)
+      # The sends below start cooldowns that would refuse other tests' sends.
+      reset_cooldowns()
       File.rm_rf!(dir)
     end)
 
     {:ok, dir: dir, title: "send path #{System.unique_integer([:positive])}"}
   end
+
+  defp reset_cooldowns, do: Enum.each(Map.keys(Channel.registry()), &RateLimiter.reset/1)
 
   # Answers every request in this VM, and reports it to the test. Also plays
   # the DNS-over-HTTPS resolver.
@@ -189,6 +193,39 @@ defmodule FeedbackATron.SendPathTest do
                consented(report(title), platforms: [:github, :codeberg])
     end
 
+    test "the same product on another Bugzilla is another destination", %{title: title} do
+      System.put_env("BUGZILLA_API_KEY", "k")
+      fake_platforms(201, %{"id" => 7})
+
+      send_it = fn ->
+        RateLimiter.reset(:bugzilla)
+        consented(report(title), platforms: [:bugzilla])
+      end
+
+      System.put_env("BUGZILLA_URL", "https://bugzilla.one.example")
+      assert {:ok, _, [{:ok, _}]} = send_it.()
+      assert {:ok, _, [{:error, {:duplicate_found, _}}]} = send_it.()
+
+      System.put_env("BUGZILLA_URL", "https://bugzilla.two.example")
+      assert {:ok, _, [{:ok, _}]} = send_it.()
+      assert length(requests()) == 2
+    end
+
+    test "a destination names the place and holds no secret" do
+      for {platform, cred, expected} <- [
+            {:github, %{token: "SECRET"}, nil},
+            {:bugzilla, %{token: "SECRET", base_url: "https://u:SECRET@b.example:8443/x/"},
+             "b.example:8443/x"},
+            {:matrix, %{access_token: "SECRET", homeserver: "https://m.example", room_id: "!r:m"},
+             "m.example !r:m"},
+            {:mailman, %{list_address: "l@example.org", smtp_password: "SECRET"},
+             "l@example.org"},
+            {:discord, %{webhook_url: "https://discord.com/api/webhooks/12/SECRET"}, "webhook 12"}
+          ] do
+        assert {platform, expected} == {platform, Channel.destination(platform, cred)}
+      end
+    end
+
     test "a later process recognises a report that was already sent", %{dir: dir, title: title} do
       # Two processes, one state directory: what two CLI runs share.
       start = fn ->
@@ -200,24 +237,26 @@ defmodule FeedbackATron.SendPathTest do
       issue = report(title)
       first = start.()
       result = %{platform: :github, url: "https://github.com/o/r/issues/1"}
-      :ok = GenServer.call(first, {:record, issue, :github, result})
+      :ok = GenServer.call(first, {:record, issue, :github, result, "here"})
       GenServer.stop(first)
 
       second = start.()
 
       assert {:duplicate, %{result: %{url: "https://github.com/o/r/issues/1"}}} =
-               GenServer.call(second, {:check, issue, :github})
+               GenServer.call(second, {:check, issue, :github, "here"})
 
-      assert {:ok, :unique} = GenServer.call(second, {:check, issue, :gitlab})
+      assert {:duplicate, _} = GenServer.call(second, {:check, issue, nil, nil})
+      assert {:ok, :unique} = GenServer.call(second, {:check, issue, :github, "there"})
+      assert {:ok, :unique} = GenServer.call(second, {:check, issue, :gitlab, nil})
 
       assert {:ok, :unique} =
-               GenServer.call(second, {:check, %{issue | repo: "another/repo"}, :github})
+               GenServer.call(second, {:check, %{issue | repo: "another/repo"}, :github, nil})
 
       # Another process sends while this one is running, then writes garbage.
       history = Path.join(dir, "state/submissions.jsonl")
       refute File.read!(history) =~ "\"body\""
       File.write!(history, "not json\n" <> File.read!(history) <> "{\"hash\":1}\n")
-      assert {:duplicate, _} = GenServer.call(second, {:check, issue, :github})
+      assert {:duplicate, _} = GenServer.call(second, {:check, issue, :github, "here"})
       GenServer.stop(second)
     end
 

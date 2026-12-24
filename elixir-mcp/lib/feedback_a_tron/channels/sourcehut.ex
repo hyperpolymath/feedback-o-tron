@@ -41,6 +41,10 @@ defmodule FeedbackATron.Channels.SourceHut do
   end
 
   @impl true
+  def destination(cred),
+    do: "#{FeedbackATron.Channel.location(cred[:api_base] || @api_base)} #{cred.tracker}"
+
+  @impl true
   def submit(issue, cred, opts) do
     tracker = cred.tracker
     api_base = cred[:api_base] || @api_base

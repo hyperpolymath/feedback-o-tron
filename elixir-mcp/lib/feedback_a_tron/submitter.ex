@@ -127,7 +127,9 @@ defmodule FeedbackATron.Submitter do
             # Per platform, so that filing on the first of several does not
             # make the report a duplicate on the rest.
             with :ok <- RateLimiter.check(platform),
-                 :ok <- maybe_dedupe(dedupe, platform, issue) do
+                 # A consented send is checked in send_report/3 instead, once
+                 # the credential says which server, room or list it goes to.
+                 :ok <- maybe_dedupe(dedupe and (dry_run or not consented), platform, issue) do
               # A dry run is a preview: it still passes rate-limit and dedup
               # checks above, but must not require credentials.
               cond do
@@ -155,16 +157,7 @@ defmodule FeedbackATron.Submitter do
                   # by any crash dump, and (c) went stale the moment the person
                   # re-authenticated. Synthesis.TemplateFetcher and
                   # Synthesis.Research already resolve at the point of use.
-                  result = send_report(platform, issue, opts)
-
-                  # Record only real successes: never dry runs (which
-                  # short-circuit above), never errors. Recording feeds the
-                  # deduplicator so recurring themes are recognized as recurring.
-                  with {:ok, submission_result} <- result do
-                    remember(platform, issue, submission_result)
-                  end
-
-                  result
+                  send_report(platform, issue, opts)
               end
             end
           end)
@@ -219,12 +212,23 @@ defmodule FeedbackATron.Submitter do
   defp send_report(platform, issue, opts) do
     with {:ok, cred} <- Credentials.get(Credentials.load(), platform),
          {:ok, channel} <- find_channel(platform),
-         :ok <- check_creds(channel, platform, cred) do
-      Retry.with_backoff(
-        fn -> guarded(platform, fn -> channel.submit(issue, cred, opts) end) end,
-        retryable?: &Retry.not_received?/1
-      )
+         :ok <- check_creds(channel, platform, cred),
+         destination = Channel.destination(platform, cred),
+         :ok <- maybe_dedupe(Keyword.get(opts, :dedupe, true), platform, issue, destination),
+         {:ok, result} <- send_once(platform, channel, issue, cred, opts) do
+      # Record only real successes: never dry runs (which never get here),
+      # never errors. Recording feeds the deduplicator so recurring themes are
+      # recognized as recurring.
+      remember(platform, issue, result, destination)
+      {:ok, result}
     end
+  end
+
+  defp send_once(platform, channel, issue, cred, opts) do
+    Retry.with_backoff(
+      fn -> guarded(platform, fn -> channel.submit(issue, cred, opts) end) end,
+      retryable?: &Retry.not_received?/1
+    )
   end
 
   defp find_channel(platform) do
@@ -255,9 +259,9 @@ defmodule FeedbackATron.Submitter do
   end
 
   # The report is out; failing to note that locally does not undo it.
-  defp remember(platform, issue, result) do
+  defp remember(platform, issue, result, destination) do
     RateLimiter.record(platform)
-    Deduplicator.record(issue, platform, result)
+    Deduplicator.record(issue, platform, result, destination)
   catch
     :exit, _ ->
       Logger.warning("#{platform}: sent, but the local history could not be updated")
@@ -341,10 +345,11 @@ defmodule FeedbackATron.Submitter do
     )
   end
 
-  defp maybe_dedupe(false, _platform, _issue), do: :ok
+  defp maybe_dedupe(check?, platform, issue, destination \\ nil)
+  defp maybe_dedupe(false, _platform, _issue, _destination), do: :ok
 
-  defp maybe_dedupe(true, platform, issue) do
-    case Deduplicator.check(issue, platform) do
+  defp maybe_dedupe(true, platform, issue, destination) do
+    case Deduplicator.check(issue, platform, destination) do
       {:ok, :unique} -> :ok
       {:duplicate, existing} -> {:error, {:duplicate_found, existing}}
       {:similar, matches} -> {:error, {:similar_found, matches}}

@@ -55,7 +55,33 @@ defmodule FeedbackATron.Channel do
   `{name, value}` pairs, so the consent preview can show it.
   """
   @callback fixed_fields(opts()) :: [{String.t(), String.t()}]
-  @optional_callbacks fixed_fields: 1
+
+  @doc """
+  Where on the platform this credential sends to, when the report's `repo`
+  does not say: the server, room, list or project. Used to tell two
+  destinations apart in the submission history, so it must hold no secret.
+  """
+  @callback destination(cred()) :: String.t()
+  @optional_callbacks fixed_fields: 1, destination: 1
+
+  @doc "The `c:destination/1` of `platform` for `cred`, or `nil` where the repo says it all."
+  @spec destination(atom(), cred()) :: String.t() | nil
+  def destination(platform, cred) do
+    with {:ok, mod} <- get(platform),
+         true <- Code.ensure_loaded?(mod) and function_exported?(mod, :destination, 1) do
+      mod.destination(cred)
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "Host, port and path of a URL: never user information or a query."
+  @spec location(String.t()) :: String.t()
+  def location(url) do
+    uri = URI.parse(url)
+    port = if uri.port in [nil, 443], do: "", else: ":#{uri.port}"
+    String.trim_trailing("#{uri.host}#{port}#{uri.path}", "/")
+  end
 
   @doc "The `c:fixed_fields/1` of `platform`, or `[]`."
   @spec fixed_fields(atom(), opts()) :: [{String.t(), String.t()}]

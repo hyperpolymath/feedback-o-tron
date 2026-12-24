@@ -47,17 +47,19 @@ defmodule FeedbackATron.Deduplicator do
   - `{:similar, matches}` - Similar issues found (user should confirm)
 
   Only reports sent to the same place count. Pass `platform` to look at that
-  platform alone; an issue without a `:repo` is compared with every repo.
+  platform alone, and `destination` (`FeedbackATron.Channel.destination/2`) to
+  look at that server, room or list alone. Whatever is not given, or was not
+  recorded, matches anything.
   """
-  def check(issue, platform \\ nil) do
-    GenServer.call(__MODULE__, {:check, issue, platform})
+  def check(issue, platform \\ nil, destination \\ nil) do
+    GenServer.call(__MODULE__, {:check, issue, platform, destination})
   end
 
   @doc """
   Record a successful submission. Returns once it is on disk.
   """
-  def record(issue, platform, result) do
-    GenServer.call(__MODULE__, {:record, issue, platform, result})
+  def record(issue, platform, result, destination \\ nil) do
+    GenServer.call(__MODULE__, {:record, issue, platform, result, destination})
   end
 
   @doc """
@@ -93,13 +95,19 @@ defmodule FeedbackATron.Deduplicator do
   end
 
   @impl true
-  def handle_call({:check, issue, platform}, _from, state) do
+  def handle_call({:check, issue, platform, destination}, _from, state) do
     state = refresh(state)
     title = issue[:title] || issue["title"] || ""
     body = issue[:body] || issue["body"] || ""
-    repo = issue[:repo] || issue["repo"]
+
+    place = %{
+      repo: issue[:repo] || issue["repo"],
+      platform: platform,
+      destination: destination
+    }
+
     hash = compute_hash(title, body)
-    candidates = Enum.filter(state.records, &same_place?(&1, repo, platform))
+    candidates = Enum.filter(state.records, &same_place?(&1, place))
 
     result =
       case Enum.find(candidates, &(&1.hash == hash)) do
@@ -117,7 +125,7 @@ defmodule FeedbackATron.Deduplicator do
   end
 
   @impl true
-  def handle_call({:record, issue, platform, result}, _from, state) do
+  def handle_call({:record, issue, platform, result, destination}, _from, state) do
     state = refresh(state)
     title = issue[:title] || issue["title"] || ""
     body = issue[:body] || issue["body"] || ""
@@ -127,6 +135,7 @@ defmodule FeedbackATron.Deduplicator do
       title: title,
       repo: issue[:repo] || issue["repo"],
       platform: platform,
+      destination: destination,
       result: result,
       submitted_at: DateTime.utc_now()
     }
@@ -177,14 +186,16 @@ defmodule FeedbackATron.Deduplicator do
 
   # Private functions
 
-  # A record or a query without a repo, and a query without a platform, match
-  # any: better a needless question than a second report.
-  defp same_place?(record, repo, platform) do
-    (is_nil(platform) or record.platform == platform) and
-      (is_nil(repo) or is_nil(record.repo) or normalize_repo(record.repo) == normalize_repo(repo))
+  # What either side does not know matches anything: better a needless question
+  # than a second report.
+  defp same_place?(record, place) do
+    Enum.all?(place, fn {key, wanted} ->
+      known = Map.get(record, key)
+      is_nil(wanted) or is_nil(known) or normalize_place(known) == normalize_place(wanted)
+    end)
   end
 
-  defp normalize_repo(repo), do: repo |> to_string() |> String.trim() |> String.downcase()
+  defp normalize_place(value), do: value |> to_string() |> String.trim() |> String.downcase()
 
   defp remember_in_ets(%{hash: hash, platform: platform} = submission) do
     existing =
@@ -234,6 +245,7 @@ defmodule FeedbackATron.Deduplicator do
         title: submission.title,
         repo: submission.repo,
         platform: submission.platform,
+        destination: submission.destination,
         url: is_map(submission.result) && Map.get(submission.result, :url),
         submitted_at: submission.submitted_at
       })
@@ -267,6 +279,7 @@ defmodule FeedbackATron.Deduplicator do
           title: title,
           repo: entry["repo"],
           platform: platform,
+          destination: entry["destination"],
           result: %{platform: platform, url: url},
           submitted_at: at
         }

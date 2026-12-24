@@ -42,6 +42,10 @@ defmodule FeedbackATron.Channels.Jira do
   end
 
   @impl true
+  def destination(cred),
+    do: "#{FeedbackATron.Channel.location(cred.base_url)} #{cred.project_key}"
+
+  @impl true
   def submit(issue, cred, opts) do
     base_url = String.trim_trailing(cred.base_url, "/")
     %URI{host: hostname} = URI.parse(base_url)

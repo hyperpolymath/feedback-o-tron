@@ -46,6 +46,12 @@ defmodule FeedbackATron.Channels.Mailman do
   end
 
   @impl true
+  def destination(%{hyperkitty_url: url} = cred) when is_binary(url),
+    do: "#{FeedbackATron.Channel.location(url)} #{cred[:list_id] || cred[:list_address]}"
+
+  def destination(cred), do: cred.list_address
+
+  @impl true
   def submit(issue, cred, opts) do
     if cred[:hyperkitty_url] do
       submit_hyperkitty(issue, cred, opts)

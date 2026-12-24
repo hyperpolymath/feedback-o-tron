@@ -66,6 +66,13 @@ defmodule FeedbackATron.Channels.Discord do
     end
   end
 
+  # https://discord.com/api/webhooks/ID/SECRET: the ID alone names the webhook.
+  @impl true
+  def destination(%{webhook_url: "https://discord.com/api/webhooks/" <> rest}),
+    do: "webhook " <> (rest |> String.split("/") |> hd())
+
+  def destination(cred), do: "channel #{cred[:channel_id]}"
+
   @impl true
   def submit(issue, cred, opts) do
     if cred[:webhook_url] do

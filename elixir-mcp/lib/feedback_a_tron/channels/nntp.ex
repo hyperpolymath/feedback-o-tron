@@ -37,6 +37,9 @@ defmodule FeedbackATron.Channels.NNTP do
   end
 
   @impl true
+  def destination(cred), do: "#{cred.server} #{cred[:newsgroup]}"
+
+  @impl true
   def submit(issue, cred, opts) do
     server = cred.server
     newsgroup = cred[:newsgroup] || opts[:newsgroup]

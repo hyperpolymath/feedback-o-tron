@@ -53,6 +53,9 @@ defmodule FeedbackATron.Channels.Bugzilla do
   end
 
   @impl true
+  def destination(cred), do: FeedbackATron.Channel.location(cred[:base_url] || @default_url)
+
+  @impl true
   def submit(issue, cred, opts) do
     base_url = cred[:base_url] || @default_url
 
