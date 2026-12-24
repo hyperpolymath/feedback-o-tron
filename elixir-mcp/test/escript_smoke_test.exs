@@ -113,6 +113,11 @@ defmodule FeedbackATron.EscriptSmokeTest do
     assert code != 0
     assert output =~ "did not start"
     assert output =~ "eaddrinuse"
+    # Collision is fail-closed and legible: the exact address is named, no
+    # substitute port is silently chosen, and the explicit override is given.
+    assert output =~ "127.0.0.1:#{port}"
+    assert output =~ "no substitute port was chosen"
+    assert output =~ "serve --http-port N"
   end
 
   defp wait_for_port_exit(port, timeout, acc \\ "")

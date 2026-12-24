@@ -64,7 +64,7 @@ boj-server Gateway ──► bug-filing-mcp cartridge (boj-server-cartridges)
         │  ① {repo, raw_feedback, context, system_state}
         ▼
 feedback-o-tron Synthesis Engine
-  (front doors: MCP tools / HTTP intake 127.0.0.1:7722 / CLI)
+  (front doors: MCP tools / HTTP intake 127.0.0.1:49722 / CLI)
         │  ② Engine-side template fetch
         ▼
 .github/ISSUE_TEMPLATE/bug.yml   (TemplateFetcher + TemplateCache)
@@ -121,7 +121,7 @@ GitHub / GitLab / Bugzilla API
 | *Cartridge packaging*
 | `boj-server-cartridges`
 | The `bug-filing-mcp` cartridge wraps the engine over its localhost HTTP intake
-  (`127.0.0.1:7722`), forwarding the same request shapes the MCP tools accept.
+  (`127.0.0.1:49722`), forwarding the same request shapes the MCP tools accept.
 |===
 
 == 3. The four wire contracts
@@ -165,7 +165,7 @@ Ground-truthed against the code in both local repos. Statuses: *BUILT* (real wor
   TemplateCache, IntentClassifier, Hydrator, Research, Synthesizer, FormValidator,
   FormRenderer). Reachable three ways: MCP tools `research_feedback` + `synthesize_feedback`
   (`mcp/tools/`), the HTTP intake (`http_intake/router.ex`, `POST /api/v1/synthesize_feedback`
-  on `127.0.0.1:7722`, off by default via `FEEDBACK_A_TRON_HTTP`), and library calls.
+  on `127.0.0.1:49722`, off by default via `FEEDBACK_A_TRON_HTTP`), and library calls.
   Design note: *agent-in-the-loop, no embedded LLM* — classification and hydration are
   deterministic heuristics; the calling agent supplies trajectory/logs in `context` and
   resolves the returned `open_questions` with its user.
@@ -199,7 +199,7 @@ Ground-truthed against the code in both local repos. Statuses: *BUILT* (real wor
 
 | HTTP intake
 | BUILT
-| `http_intake/router.ex` (Bandit, localhost-only, `127.0.0.1:7722`, off by default). A thin
+| `http_intake/router.ex` (Bandit, localhost-only, `127.0.0.1:49722`, off by default). A thin
   JSON adapter over the *same* `Submitter.submit/2` / `Research` / `Synthesizer` paths as the
   MCP tools — no separate submission logic. This is the wire the `bug-filing-mcp` cartridge
   drives; the port matches what the old cartridge always targeted.
@@ -242,7 +242,7 @@ forge-side clustering, and org-level `.github` template fallback.
 *Decision D0 is resolved.* Owner decision, 2026-07-09: **option 2 (Separate)** — the two
 programs are different products, and a *new* first-class cartridge, `bug-filing-mcp`
 (in `boj-server-cartridges`), wraps the real `feedback-o-tron` engine over its localhost
-HTTP intake (`127.0.0.1:7722`). The `feedback-mcp` sentiment counter stays what it is; no
+HTTP intake (`127.0.0.1:49722`). The `feedback-mcp` sentiment counter stays what it is; no
 documentation may claim it implements or packages the engine (`EXPLAINME.adoc` corrected
 accordingly). C2's cartridge wire is therefore drawn to `bug-filing-mcp`, as the sections
 above already show.
@@ -256,7 +256,7 @@ For the record, the two same-named programs that forced the decision:
 | What it is | Elixir bug-*filing* engine + Synthesis Engine | ~448-line Zig FFI *sentiment counter*
 | Tools | `research_feedback`, `synthesize_feedback`, `submit_feedback`, `migration_observe` | `register_channel`, `start_collecting`, `submit`, `get_stats`
 | Data model | issue → 15+ forge channels | 8-slot in-memory tally, fork-per-request (no persistence)
-| Runtime | MCP stdio / escript / HTTP intake; shells `gh`/`glab`, REST | `mod.js` → HTTP `127.0.0.1:7722`
+| Runtime | MCP stdio / escript / HTTP intake; shells `gh`/`glab`, REST | `mod.js` → HTTP `127.0.0.1:49722`
 | Shared code | — | *none* — separate reimplementation, name only
 |===
 
@@ -267,7 +267,7 @@ For the record, the two same-named programs that forced the decision:
 . *Author `bug.yml` issue forms* — ✅ *done (this branch)*: `.github/ISSUE_TEMPLATE/bug.yml`
   and `feature.yml` are real structured issue forms; `TemplateFetcher` parses them.
 . *Give `feedback-o-tron` a real intake* — ✅ *done (this branch)*: HTTP intake on
-  `127.0.0.1:7722` (`http_intake/router.ex`), accepting the synthesis-shaped request
+  `127.0.0.1:49722` (`http_intake/router.ex`), accepting the synthesis-shaped request
   (`{raw_feedback, repo, context, system_state}`), not just `{title, body, repo}`.
 . *Build the Synthesis/Hydration step* — ✅ *done (this branch)*:
   `synthesis/{intent_classifier,hydrator,synthesizer,research,form_validator,form_renderer,

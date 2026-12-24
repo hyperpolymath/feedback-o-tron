@@ -6,11 +6,12 @@ defmodule FeedbackATron.DoorsTest do
   alias FeedbackATron.Doors
 
   describe "config/2 defaults" do
-    test "both doors closed, loopback 7722" do
+    test "both doors closed, loopback 49722" do
       assert Doors.config([], %{}) == %{
                mcp_stdio: false,
                http: false,
-               http_port: 7722,
+               http_port: 49722,
+               http_fallback_port: 17322,
                http_ip: {127, 0, 0, 1}
              }
     end
@@ -62,9 +63,29 @@ defmodule FeedbackATron.DoorsTest do
 
     test "a bad port or bind falls back to the default" do
       sys = %{"FEEDBACK_O_TRON_HTTP_PORT" => "seventy", "FEEDBACK_O_TRON_HTTP_BIND" => "nowhere"}
-      assert %{http_port: 7722, http_ip: {127, 0, 0, 1}} = Doors.config([], sys)
-      assert %{http_port: 7722} = Doors.config([], %{"FEEDBACK_O_TRON_HTTP_PORT" => "0"})
-      assert %{http_port: 7722} = Doors.config([], %{"FEEDBACK_O_TRON_HTTP_PORT" => "70000"})
+      assert %{http_port: 49722, http_ip: {127, 0, 0, 1}} = Doors.config([], sys)
+      assert %{http_port: 49722} = Doors.config([], %{"FEEDBACK_O_TRON_HTTP_PORT" => "0"})
+      assert %{http_port: 49722} = Doors.config([], %{"FEEDBACK_O_TRON_HTTP_PORT" => "70000"})
+    end
+
+    test "fallback belongs to the default primary only" do
+      # Naming the default keeps the fallback (stapeln/Containerfile do).
+      sys = %{"FEEDBACK_O_TRON_HTTP_PORT" => "49722"}
+      assert %{http_fallback_port: 17322} = Doors.config([], sys)
+
+      # Naming any other primary is exact: no invented fallback.
+      sys = %{"FEEDBACK_O_TRON_HTTP_PORT" => "8123"}
+      assert %{http_port: 8123, http_fallback_port: nil} = Doors.config([], sys)
+      assert %{http_fallback_port: nil} = Doors.config([http_port: 8123], %{})
+
+      # Explicit fallback wins; none/0 disables; bad value keeps 17322.
+      sys = %{"FEEDBACK_O_TRON_HTTP_FALLBACK_PORT" => "19001"}
+      assert %{http_fallback_port: 19001} = Doors.config([], sys)
+      sys = %{"FEEDBACK_O_TRON_HTTP_FALLBACK_PORT" => "none"}
+      assert %{http_fallback_port: nil} = Doors.config([], sys)
+      sys = %{"FEEDBACK_O_TRON_HTTP_FALLBACK_PORT" => "banana"}
+      assert %{http_fallback_port: 17322} = Doors.config([], sys)
+      assert %{http_fallback_port: nil} = Doors.config([http_fallback_port: nil], %{})
     end
 
     test "application env accepts an ip tuple" do
@@ -145,5 +166,89 @@ defmodule FeedbackATron.DoorsTest do
       assert text =~ "Bandit"
       assert text =~ "eaddrinuse"
     end
+
+  describe "start_supervisor/3 port fallback" do
+    import ExUnit.CaptureLog
+
+    defp free_port do
+      {:ok, probe} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+      {:ok, port} = :inet.port(probe)
+      :ok = :gen_tcp.close(probe)
+      port
+    end
+
+    defp held_port do
+      {:ok, holder} = :gen_tcp.listen(0, ip: {127, 0, 0, 1}, reuseaddr: true)
+      {:ok, port} = :inet.port(holder)
+      on_exit(fn -> :gen_tcp.close(holder) end)
+      port
+    end
+
+    defp http_config(primary, fallback) do
+      Doors.config(
+        [http: true, http_port: primary, http_fallback_port: fallback, http_ip: {127, 0, 0, 1}],
+        %{}
+      )
+    end
+
+    test "primary free: starts on the primary, no fallback announcement" do
+      primary = free_port()
+      fallback = free_port()
+
+      log =
+        capture_log(fn ->
+          assert {:ok, pid, ^primary} =
+                   Doors.start_supervisor(http_config(primary, fallback), [])
+
+          on_exit(fn -> if Process.alive?(pid), do: Supervisor.stop(pid) end)
+        end)
+
+      refute log =~ "FALLING BACK"
+    end
+
+    test "primary occupied: falls back once to the fallback, loudly" do
+      primary = held_port()
+      fallback = free_port()
+
+      log =
+        capture_log(fn ->
+          assert {:ok, pid, ^fallback} =
+                   Doors.start_supervisor(http_config(primary, fallback), [])
+
+          on_exit(fn -> if Process.alive?(pid), do: Supervisor.stop(pid) end)
+        end)
+
+      assert log =~ "FALLING BACK ONCE"
+      assert log =~ "127.0.0.1:#{primary}"
+      assert log =~ "127.0.0.1:#{fallback}"
+      assert Application.get_env(:feedback_a_tron, :http_intake_port) == fallback
+    end
+
+    test "both occupied: fails closed naming both, tries nothing else" do
+      Process.flag(:trap_exit, true)
+      primary = held_port()
+      fallback = held_port()
+
+      log =
+        capture_log(fn ->
+          assert {:error,
+                  {:http_intake_ports_occupied,
+                   %{http_ip: {127, 0, 0, 1}, primary_port: ^primary, fallback_port: ^fallback},
+                   _inner}} = Doors.start_supervisor(http_config(primary, fallback), [])
+        end)
+
+      # The one fallback was announced before it was attempted.
+      assert log =~ "FALLING BACK ONCE"
+    end
+
+    test "no fallback configured: occupied primary fails, no hop" do
+      Process.flag(:trap_exit, true)
+      primary = held_port()
+
+      assert {:error, reason} = Doors.start_supervisor(http_config(primary, nil), [])
+      assert inspect(reason) =~ "eaddrinuse"
+    end
+  end
+
   end
 end
