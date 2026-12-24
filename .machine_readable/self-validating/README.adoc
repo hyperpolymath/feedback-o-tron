@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: CC-BY-SA-4.0
 // Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 = K9 Contractiles
+
+NOTE: The template and example K9 files that lived in this directory were
+deleted on 2026-12-24: they were placeholders, never real contracts, and the
+canonical K9 lane validates every committed K9 file. This repository's real
+contractiles are `.machine_readable/contractiles/<verb>/<verb>.k9.ncl` for
+intend, must, trust, adjust, dust and bust. The text below is retained as
+background on the leash model until this directory is retired.
+
 :toc: left
 :icons: font
 
