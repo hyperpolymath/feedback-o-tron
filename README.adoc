@@ -93,6 +93,40 @@ mix escript.build
 ./feedback-o-tron serve
 ----
 
+=== Container (HTTP intake only)
+
+A Wolfi-based image definition already lives in
+link:packaging/Containerfile[`packaging/Containerfile`] (digest-pinned
+base, OTP release, non-root user). It opens exactly one door: the HTTP
+intake. Build and run it with the port published on the host loopback
+only:
+
+[source,bash]
+----
+podman build -f packaging/Containerfile -t feedback-o-tron .
+podman run --rm -p 127.0.0.1:49722:49722 feedback-o-tron
+# HTTP intake now on http://127.0.0.1:49722 (drafts only, see below)
+----
+
+[WARNING]
+====
+Publish loopback only: `-p 127.0.0.1:49722:49722`, never
+`-p 49722:49722` or a LAN address. Inside the container the intake
+binds all interfaces of its own network namespace, so the publish
+flag is what keeps it off your network. Anyone who can reach the
+intake can ask it to draft and research reports.
+
+Consent stays host-side and terminal. The container has no terminal
+consent door and the HTTP door never sends: it returns drafts for a
+human to read and confirm with the CLI on the host. Do not bake
+credentials into the image or pass platform tokens to the container
+to "make it send" — it will not, by design. Running the container
+authorises filing nothing.
+====
+
+There is no published image and no container build receipt in CI yet;
+the Containerfile is the source, and building it is a local act.
+
 == Licence
 
 Code is licensed under MPL-2.0; prose and documentation under CC-BY-SA-4.0. See NOTICE and the LICENSES/ directory, and link:LICENSE.txt[LICENSE.txt] for details.
