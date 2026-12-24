@@ -19,6 +19,28 @@ GitHub wiki is a mirror of `wiki/` in this repository, synced by
 the Wiki mirror workflow on pushes to main that touch `wiki/`;
 edit `wiki/`, never the mirror.
 
+## Five workflows that never start
+
+Found on 24/12/2026. These fail before any job begins, so they do **not**
+appear in the list of checks on a commit or pull request, which can look all
+green. Look at the Actions tab as well, or list the runs that ended in
+`failure` or `startup_failure`.
+
+| Workflow | Failing since | Likely cause | To repair |
+|---|---|---|---|
+| Secret Scanner | 24/12/2026 04:27 UTC (#134) | Passes `GITHUB_TOKEN` as a secret, which the shared workflow does not declare | Remove the `secrets:` block of the `scan` job |
+| Governance | October 2026 | Calls `hyperpolymath/standards`; the callers that work use `metadatastician/standards` | Change the owner |
+| Scorecard | October 2026 | The same | Change the owner |
+| Hypatia | about November 2026 | The same, and passes secrets the shared workflow does not declare | Change the owner; pass only declared secrets |
+| Mirror | last success 13/08/2026 | The same as Hypatia | **Leave off** until the owner says yes: once it starts, it pushes to other forges |
+
+The causes are read from the files and the dates; GitHub's own error messages
+have not been seen. Secret Scanner comes first. While it is down, gitleaks and
+TruffleHog do not run; GitGuardian does. The repair is proven when the workflow
+starts on its pull request and the same tools catch a planted fake secret.
+
+## Other items
+
 First tag: what it means is for the owner to decide, and no tag exists yet.
 At the least, `just test` and `just quality` pass, and the tool has been in
 real use for a week.
