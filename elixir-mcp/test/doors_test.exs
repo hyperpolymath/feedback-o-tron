@@ -201,6 +201,7 @@ defmodule FeedbackATron.DoorsTest do
           assert {:ok, pid, ^primary} =
                    Doors.start_supervisor(http_config(primary, fallback), [])
 
+          Process.unlink(pid)
           on_exit(fn -> if Process.alive?(pid), do: Supervisor.stop(pid) end)
         end)
 
@@ -216,6 +217,7 @@ defmodule FeedbackATron.DoorsTest do
           assert {:ok, pid, ^fallback} =
                    Doors.start_supervisor(http_config(primary, fallback), [])
 
+          Process.unlink(pid)
           on_exit(fn -> if Process.alive?(pid), do: Supervisor.stop(pid) end)
         end)
 
