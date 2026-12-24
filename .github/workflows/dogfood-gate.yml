@@ -30,7 +30,7 @@ jobs:
           COUNT=$(find . -type f \( -name '*.a2ml' -o -name '*.deed' \) -not -path './.git/*' | wc -l)
           echo "count=$COUNT" >> "$GITHUB_OUTPUT"
           if [ "$COUNT" -eq 0 ]; then
-            echo "::warning::No .a2ml/.deed manifest files found. Every RSR repo should have a repo deed (<reponame>_chora.deed); legacy 0-AI-MANIFEST.a2ml accepted mid-migration — standards #837"
+            echo "::warning::No .a2ml/.deed manifest files found. This repo's Mustfile critical rule requires 0-AI-MANIFEST.a2ml at the root; create that file. A .deed migration must change the Mustfile rule, the checked-in manifest and this guidance together in one commit — standards #837"
           fi
       - name: Validate manifests (.deed + legacy .a2ml)
         if: steps.detect.outputs.count > 0
@@ -42,9 +42,7 @@ jobs:
             cat <<'EOF' >> "$GITHUB_STEP_SUMMARY"
           ## Manifest Validation (.deed + legacy .a2ml)
 
-          :warning: **No .a2ml/.deed manifest files found.** Every RSR-compliant repo should have a repo deed (`<reponame>_chora.deed`) at its root.
-
-          Copy one from [rsr-template-repo](https://github.com/hyperpolymath/rsr-template-repo).
+          :warning: **No .a2ml/.deed manifest files found.** This repo's Mustfile critical rule requires `0-AI-MANIFEST.a2ml` at the root; create that file so following this guidance passes the Mustfile. A `.deed` migration must change the Mustfile rule, the checked-in manifest and this guidance together in one commit.
           EOF
           else
             echo "## Manifest Validation (.deed + legacy .a2ml)" >> "$GITHUB_STEP_SUMMARY"
@@ -84,9 +82,7 @@ jobs:
             cat <<'EOF' >> "$GITHUB_STEP_SUMMARY"
           ## K9 Contract Validation
 
-          :warning: **No .a2ml/.deed manifest files found.** Every RSR-compliant repo should have a repo deed (`<reponame>_chora.deed`) at its root.
-
-          Generate contracts with: `k9iser generate .`
+          :warning: **No K9 contract files found.** Generate contracts with: `k9iser generate .`
           EOF
           else
             echo "## K9 Contract Validation" >> "$GITHUB_STEP_SUMMARY"
@@ -273,7 +269,7 @@ jobs:
 
           | Tool/Format | Status | Notes |
           |-------------|--------|-------|
-          | AI manifest (0-AI-MANIFEST.deed, or legacy .a2ml) | ${A2ML_STATUS} | Required for all RSR repos |
+          | AI manifest (0-AI-MANIFEST.a2ml, as required by the Mustfile critical rule) | ${A2ML_STATUS} | Required for all RSR repos |
           | K9 contracts | ${K9_STATUS} | Required for repos with config files |
           | .editorconfig | ${EC_STATUS} | Required for all repos |
           | Groove endpoint | ${GROOVE_STATUS} | Required for service repos |
