@@ -166,30 +166,31 @@ defmodule FeedbackATron.DoorsTest do
       assert text =~ "Bandit"
       assert text =~ "eaddrinuse"
     end
+  end
+
+  defp free_port do
+    {:ok, probe} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+    {:ok, port} = :inet.port(probe)
+    :ok = :gen_tcp.close(probe)
+    port
+  end
+
+  defp held_port do
+    {:ok, holder} = :gen_tcp.listen(0, ip: {127, 0, 0, 1}, reuseaddr: true)
+    {:ok, port} = :inet.port(holder)
+    on_exit(fn -> :gen_tcp.close(holder) end)
+    port
+  end
+
+  defp http_config(primary, fallback) do
+    Doors.config(
+      [http: true, http_port: primary, http_fallback_port: fallback, http_ip: {127, 0, 0, 1}],
+      %{}
+    )
+  end
 
   describe "start_supervisor/3 port fallback" do
     import ExUnit.CaptureLog
-
-    defp free_port do
-      {:ok, probe} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-      {:ok, port} = :inet.port(probe)
-      :ok = :gen_tcp.close(probe)
-      port
-    end
-
-    defp held_port do
-      {:ok, holder} = :gen_tcp.listen(0, ip: {127, 0, 0, 1}, reuseaddr: true)
-      {:ok, port} = :inet.port(holder)
-      on_exit(fn -> :gen_tcp.close(holder) end)
-      port
-    end
-
-    defp http_config(primary, fallback) do
-      Doors.config(
-        [http: true, http_port: primary, http_fallback_port: fallback, http_ip: {127, 0, 0, 1}],
-        %{}
-      )
-    end
 
     test "primary free: starts on the primary, no fallback announcement" do
       primary = free_port()
@@ -248,7 +249,5 @@ defmodule FeedbackATron.DoorsTest do
       assert {:error, reason} = Doors.start_supervisor(http_config(primary, nil), [])
       assert inspect(reason) =~ "eaddrinuse"
     end
-  end
-
   end
 end
