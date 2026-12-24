@@ -4862,12 +4862,12 @@ Then ask the engine for the credential the send path would use:
 [source,bash]
 ----
 cd elixir-mcp
-mix run -e 'IO.inspect(FeedbackATron.Credentials.get(FeedbackATron.Credentials.load(), :github))'
+mix run -e 'case FeedbackATron.Credentials.get(FeedbackATron.Credentials.load(), :github) do {:ok, %{source: source}} -> IO.puts("credential present, source: #{source}"); {:error, reason} -> IO.puts("no credential: #{inspect(reason)}") end'
 ----
 
-Expected: `{:ok, %{source: _, token: "ghp_..."}}` — and never
-`{:error, :no_credentials}`. Nothing is filed: this reads the credential and
-stops.
+Expected: `credential present, source: ...` — and never
+`no credential: :no_credentials`. Nothing is filed: this reads the credential
+and stops. Never print the token value itself.
 
 *Run it in both states, or it proves half of what it claims.*
 
