@@ -31,7 +31,7 @@ defmodule FeedbackATron.Handoff do
   @doc "The new-issue page with the report filled in."
   @spec link(Drafts.t()) :: {:ok, String.t()} | {:error, :too_long | :bad_repo}
   def link(draft) do
-    with {:ok, page} <- blank_page(draft) do
+    with {:ok, page} <- new_issue(draft) do
       link = page <> "?" <> URI.encode_query([{"title", draft.title} | contents(draft)])
       if byte_size(link) <= @max_link, do: {:ok, link}, else: {:error, :too_long}
     end
@@ -42,9 +42,11 @@ defmodule FeedbackATron.Handoff do
 
   @doc "The answers that the link leaves out."
   @spec by_hand(Drafts.t()) :: [Drafts.field()]
-  def by_hand(draft), do: Enum.reject(draft.fields, &in_link?/1)
+  def by_hand(draft), do: Enum.reject(draft.fields, &(in_link?(&1) or &1.value in [nil, "", []]))
 
-  defp in_link?(field), do: field.fillable and field.id not in @reserved
+  defp in_link?(field) do
+    field.fillable and field.id not in @reserved and field.value not in [nil, "", []]
+  end
 
   defp contents(%{template: nil, body: body}), do: [{"body", body}]
 
@@ -53,9 +55,17 @@ defmodule FeedbackATron.Handoff do
     [{"template", template} | answers]
   end
 
-  @doc "The same page with nothing filled in. Its address says only which repository."
+  @doc "The same page with nothing filled in. Its address says only which form it is."
   @spec blank_page(Drafts.t()) :: {:ok, String.t()} | {:error, :bad_repo}
-  def blank_page(%{repo: repo}) do
+  def blank_page(draft) do
+    with {:ok, page} <- new_issue(draft) do
+      if draft.template,
+        do: {:ok, page <> "?" <> URI.encode_query(template: draft.template)},
+        else: {:ok, page}
+    end
+  end
+
+  defp new_issue(%{repo: repo}) do
     # The repository comes from the assistant and becomes part of an address.
     # Anything but owner/name could lead to another page.
     if repo =~ ~r/\A[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+\z/ and

@@ -136,10 +136,8 @@ defmodule FeedbackATron.Review do
         IO.puts("\nNo browser could be opened. Open this address yourself:\n\n#{link}")
     end
 
-    for field <- Handoff.by_hand(draft) do
-      IO.puts(
-        "Choose this one on the page: #{CLI.one_line(field.label)}: #{CLI.one_line(field.value)}"
-      )
+    for field <- Handoff.by_hand(draft), value <- List.wrap(field.value) do
+      IO.puts("Choose this one on the page: #{CLI.one_line(field.label)}: #{CLI.one_line(value)}")
     end
 
     if is_nil(draft.template),
@@ -153,6 +151,10 @@ defmodule FeedbackATron.Review do
       {:ok, path} ->
         record(:submission_attempt, draft, %{handed_over: "written to a private file"})
         IO.puts("\nThe text is in #{path}\nPaste it into #{page}")
+
+        if draft.template,
+          do: IO.puts("That page is a form: copy each answer from under its ### heading.")
+
         filed(draft, ask)
 
       {:error, reason} ->

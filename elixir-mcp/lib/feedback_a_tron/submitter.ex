@@ -359,15 +359,13 @@ defmodule FeedbackATron.Submitter do
 
   # The answers one by one, for a link that fills in the form itself.
   defp answers(form, template_data) do
-    for %{type: type} = field <- form.fields,
-        type != :markdown,
-        value = template_data[field.id],
-        value not in [nil, "", []] do
+    for %{type: type} = field <- form.fields, type != :markdown do
       %{
         id: field.id,
         label: field.label,
         fillable: type in [:input, :textarea],
-        value: if(is_list(value), do: Enum.join(value, "\n"), else: value)
+        render: Map.get(field, :render),
+        value: template_data[field.id]
       }
     end
   end

@@ -12,7 +12,7 @@ defmodule FeedbackATron.ReviewTest do
 
   alias FeedbackATron.{AuditLog, CLI, Consent, Deduplicator, Drafts, Handoff, Review}
   alias FeedbackATron.MCP.Tools.SubmitFeedback
-  alias FeedbackATron.Synthesis.{TemplateCache, TemplateFetcher}
+  alias FeedbackATron.Synthesis.{FormRenderer, TemplateCache, TemplateFetcher}
 
   @form_file Path.expand("../../.github/ISSUE_TEMPLATE/bug.yml", __DIR__)
 
@@ -195,10 +195,19 @@ defmodule FeedbackATron.ReviewTest do
 
       for {_, answer} <- answers, line <- String.split(answer, "\n"), do: assert(out =~ line)
       assert out =~ "Choose this one on the page: Component: CLI"
+      refute out =~ "Choose this one on the page: Environment"
+
+      # Copying gives the body the form itself would make: a log stays a log,
+      # and the report is recognised if it is drafted again.
+      made_by_form = FormRenderer.render(form, answers)
+      assert made_by_form =~ "```shell\ntrace & more\n```"
+      assert {0, out, []} = review(id, ["p"])
+      assert File.read!(hd(Regex.run(~r{\S+\.md}, out))) == made_by_form
+      assert out =~ "https://github.com/#{repo}/issues/new?template=bug.yml\n"
     end
 
     test "a form field cannot pose as one of GitHub's own parameters" do
-      field = &%{id: &1, label: &1, fillable: true, value: "from #{&1}"}
+      field = &%{id: &1, label: &1, fillable: true, render: nil, value: "from #{&1}"}
       form = %{template: "f.yml", fields: Enum.map(~w(title assignees body ok), field)}
       draft = save!(Map.put(report(), :form, form))
 
@@ -234,7 +243,7 @@ defmodule FeedbackATron.ReviewTest do
     end
 
     test "cannot be opened with a yes that was given to another text" do
-      field = %{id: "logs", label: "Logs", fillable: true, value: "shown"}
+      field = %{id: "logs", label: "Logs", fillable: true, render: nil, value: "shown"}
       draft = save!(Map.put(report(), :form, %{template: "f.yml", fields: [field]}))
       browser = fn _ -> flunk("opened") end
 

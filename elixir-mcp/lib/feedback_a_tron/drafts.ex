@@ -18,6 +18,7 @@ defmodule FeedbackATron.Drafts do
   """
 
   alias FeedbackATron.StateDir
+  alias FeedbackATron.Synthesis.FormRenderer
 
   @max_age_s 14 * 24 * 60 * 60
   # A client that drafts in a loop must not fill the disk.
@@ -26,14 +27,21 @@ defmodule FeedbackATron.Drafts do
 
   @typedoc """
   `body` is the whole text, as shown, copied or pasted. For a report that answers
-  an issue form, `fields` holds the answers and `body` is made from them, never
+  an issue form, `fields` holds its questions and answers and `body` is rendered
+  from them as GitHub does, never
   stored beside them: two copies could differ, and then what a person read would
   not be what the link carries.
 
   `fillable` is false for an answer that a link cannot fill in (see
-  `FeedbackATron.Handoff`).
+  `FeedbackATron.Handoff`). `render` is the language GitHub shows the answer in.
   """
-  @type field :: %{id: String.t(), label: String.t(), fillable: boolean(), value: String.t()}
+  @type field :: %{
+          id: String.t(),
+          label: String.t(),
+          fillable: boolean(),
+          render: String.t() | nil,
+          value: String.t() | [String.t()] | nil
+        }
   @type t :: %{
           id: String.t(),
           repo: String.t(),
@@ -142,8 +150,8 @@ defmodule FeedbackATron.Drafts do
 
   defp from_stored(stored, id) do
     fields =
-      for [id, label, fillable, value] <- stored["fields"],
-          do: %{id: id, label: label, fillable: fillable, value: value}
+      for [id, label, fillable, render, value] <- stored["fields"],
+          do: %{id: id, label: label, fillable: fillable, render: render, value: value}
 
     %{
       id: id,
@@ -152,11 +160,18 @@ defmodule FeedbackATron.Drafts do
       labels: stored["labels"],
       template: stored["template"],
       fields: fields,
-      body: stored["body"] || Enum.map_join(fields, "\n\n", &"### #{&1.label}\n\n#{&1.value}")
+      body: stored["body"] || rendered(fields)
     }
   end
 
-  defp to_row(field), do: [field.id, field.label, field.fillable, field.value]
+  defp rendered(fields) do
+    FormRenderer.render(
+      %{fields: Enum.map(fields, &Map.put(&1, :type, :answer))},
+      Map.new(fields, &{&1.id, &1.value})
+    )
+  end
+
+  defp to_row(field), do: [field.id, field.label, field.fillable, field.render, field.value]
 
   # A list, not a map: its encoding has one order.
   defp id(stored) do
@@ -186,8 +201,10 @@ defmodule FeedbackATron.Drafts do
 
   defp valid?(_), do: false
 
-  defp row?([id, label, fillable, value]),
-    do: text?(id) and text?(label) and is_boolean(fillable) and text?(value)
+  defp row?([id, label, fillable, render, value]) do
+    text?(id) and text?(label) and is_boolean(fillable) and (is_nil(render) or text?(render)) and
+      (is_nil(value) or text?(value) or (is_list(value) and Enum.all?(value, &text?/1)))
+  end
 
   defp row?(_), do: false
 
