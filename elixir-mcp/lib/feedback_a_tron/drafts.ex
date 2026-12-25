@@ -67,9 +67,7 @@ defmodule FeedbackATron.Drafts do
          {:ok, dir} <- dir(),
          id = id(stored),
          path = path(dir, id),
-         true <-
-           (File.exists?(path) or length(ids(dir)) < @max_drafts) ||
-             {:error, "#{@max_drafts} drafts are already waiting"},
+         true <- room?(dir, path) || {:error, "#{@max_drafts} drafts are already waiting"},
          :ok <- write(path, json) do
       {:ok, from_stored(stored, id)}
     else
@@ -230,6 +228,9 @@ defmodule FeedbackATron.Drafts do
   defp ids(dir) do
     for name <- File.ls!(dir), Path.extname(name) == ".json", do: Path.rootname(name)
   end
+
+  # A report that is drafted again takes the place it already has.
+  defp room?(dir, path), do: File.exists?(path) or length(ids(dir)) < @max_drafts
 
   defp path(dir, id), do: Path.join(dir, id <> ".json")
   defp body_path(dir, id), do: Path.join(dir, id <> ".md")

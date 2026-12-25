@@ -68,5 +68,5 @@ mutant "lets a repository name change the address" handoff.ex 'if repo =~ ~r/\A'
 mutant "prints hidden characters as they are" review.ex '#{CLI.indent(draft.body)}' '#{draft.body}'
 mutant "lets others read a draft" drafts.ex 'File.chmod(part, 0o600)' 'File.chmod(part, 0o644)'
 
-[ "$survived" = 0 ] || { echo "FAIL: the tests miss at least one broken version"; exit 1; }
+[[ "$survived" = 0 ]] || { echo "FAIL: the tests miss at least one broken version"; exit 1; }
 echo "PASS: every broken version was caught"
