@@ -14,6 +14,39 @@ defmodule FeedbackATron.Params do
   def error_text(error) when is_binary(error), do: error
   def error_text(error), do: inspect(error)
 
+  # SP1b pre-ledger rule: neither door ever sends. Consent is a person typing y
+  # at a terminal after reading the whole payload; it cannot be asserted over
+  # the wire, so every report filed through a door comes back drafted.
+  @doc "What a door answers for a drafted report."
+  @spec drafted(map()) :: map()
+  def drafted(%{platform: platform, would_submit: issue, draft: draft}) do
+    answer = %{
+      platform: platform,
+      status: "drafted_needs_human_consent",
+      title: issue.title
+    }
+
+    case draft do
+      {:kept, id} ->
+        Map.merge(answer, %{
+          draft_id: id,
+          detail:
+            "This door never sends. The report was checked for duplicates and kept as draft #{id}. " <>
+              "Filing it requires a person: run `feedback-o-tron review #{id}` at a terminal, " <>
+              "read the whole report, and type y."
+        })
+
+      {:not_kept, reason} ->
+        Map.put(
+          answer,
+          :detail,
+          "This door never sends. The report was drafted and checked for duplicates, but not kept (#{reason}). " <>
+            "Filing it requires a person: run `feedback-o-tron submit ...` at a terminal, " <>
+            "read the whole payload, and type y."
+        )
+    end
+  end
+
   @doc """
   Parse a list of platform name strings into platform atoms.
 

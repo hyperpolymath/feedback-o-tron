@@ -80,6 +80,21 @@ As of 2026-12-24. A platform moves up only on evidence: a real report that someb
 Agent-facing doors (MCP and HTTP intake) **never send**. They draft, research, and return a payload for a human. Only a human at a terminal, after reading the whole payload and typing `y`, can file a report. There is no `--yes`. Installing the tool never authorises filing anything, and credentials must never be created, read out, or stored by an AI without explicit approval.
 ====
 
+=== Review a draft (experimental, GitHub only)
+
+A GitHub report drafted at either door is kept as a private file on your machine, and the answer names it. Nothing is typed twice:
+
+[source,bash]
+----
+feedback-o-tron review                  # list the drafts that are waiting
+feedback-o-tron review ID               # read one, then choose what happens
+feedback-o-tron review ID --discard     # delete one
+----
+
+`review` shows the whole draft and asks. On `y` it opens GitHub's new-issue page filled in, and you press Submit yourself. It needs no token. *Opening the page already gives GitHub the text, even if you never press Submit*, and your browser may remember the address; choose `p` to copy the text from a private file instead. Reports too long for a link can only be copied. Drafts expire after 14 days, and go when you say the report is filed.
+
+GitHub fills in the text fields of an issue form from a link, but not its lists of choices; `review` tells you which to pick. This has been tested with a stand-in browser. GitHub's own page has not been tested yet.
+
 == Install
 
 [TIP]
@@ -498,7 +513,7 @@ The MCP server exposes **three** feedback tools, designed as an interactive loop
 1. `research_feedback` — check for duplicates and discover the repo's templates
 2. `synthesize_feedback` — shape the raw feedback into a template-fitting draft
 3. Resolve any `open_questions` with your user
-4. `submit_feedback` — file the report with `template` + `template_data`
+4. `submit_feedback` — draft the report with `template` + `template_data`
 
 **`research_feedback`** — searches the target forge for existing similar issues, checks the local submission history (Deduplicator), and fetches the repo's issue-form templates:
 
@@ -529,7 +544,7 @@ The MCP server exposes **three** feedback tools, designed as an interactive loop
 }
 ----
 
-**`submit_feedback`** — files the report. With `template` + `template_data`, the answers are validated against the fetched form schema (the Elixir side of the Idris2 contract) and rendered as the issue body before dispatch:
+**`submit_feedback`** — drafts the report and never files it; a GitHub draft is kept for `feedback-o-tron review`. With `template` + `template_data`, the answers are validated against the fetched form schema (the Elixir side of the Idris2 contract) and rendered as the issue body before dispatch:
 
 [source,json]
 ----

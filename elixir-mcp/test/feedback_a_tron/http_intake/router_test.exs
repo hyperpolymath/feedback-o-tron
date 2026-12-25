@@ -134,7 +134,7 @@ defmodule FeedbackATron.HTTPIntake.RouterTest do
 
       assert [result] = payload["results"]
       assert result["status"] == "drafted_needs_human_consent"
-      assert result["detail"] =~ "feedback-o-tron submit"
+      assert result["detail"] =~ "feedback-o-tron review"
 
       assert payload["summary"] =~ "Submitted: 0"
       assert payload["summary"] =~ "Errors: 0"

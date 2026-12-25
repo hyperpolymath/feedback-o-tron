@@ -85,6 +85,55 @@ defmodule FeedbackATron.EscriptSmokeTest do
     assert out =~ "not a terminal"
   end
 
+  # `script` gives the program a terminal, so this is the whole route as a
+  # person meets it: an assistant drafts over MCP, the server exits, and another
+  # process shows the draft and opens the page. The browser is a shell script.
+  test "a draft made over MCP is reviewed at a terminal and opened on a typed y" do
+    script = System.find_executable("script") || flunk("`script` (util-linux) is needed")
+    dir = Path.join(System.tmp_dir!(), "fot-review-bin-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    on_exit(fn -> File.rm_rf!(dir) end)
+
+    browser = Path.join(dir, "xdg-open")
+    File.write!(browser, "#!/bin/sh\nprintf '%s\\n' \"$1\" >> '#{dir}/opened'\n")
+    File.chmod!(browser, 0o755)
+    env = [{"PATH", "#{dir}:#{System.get_env("PATH")}"}]
+
+    call =
+      Jason.encode!(%{
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: %{
+          name: "submit_feedback",
+          arguments: %{repo: "o/r", title: "Drafted over MCP", body: "one & two\nthree"}
+        }
+      })
+
+    File.write!(Path.join(dir, "in"), @initialize <> "\n" <> call <> "\n")
+    serve = "'#{@bin}' serve --no-http < '#{dir}/in' 2>/dev/null"
+    {out, 0} = System.cmd("sh", ["-c", serve])
+    [_, id] = Regex.run(~r/review ([0-9a-f]{16})/, out)
+
+    assert {listed, 0} = System.cmd(@bin, ["review"])
+    assert listed =~ "#{id}  o/r  Drafted over MCP"
+
+    review = fn keys ->
+      typed = "printf '#{keys}' | '#{script}' -qec \"'#{@bin}' review #{id}\" /dev/null"
+      System.cmd("sh", ["-c", typed], env: env)
+    end
+
+    assert {_, 3} = System.cmd(@bin, ["review", id], env: env, stderr_to_stdout: true)
+    assert {out, 3} = review.("n\\n")
+    assert out =~ "one & two"
+    refute File.exists?(Path.join(dir, "opened"))
+
+    assert {_, 0} = review.("y\\n\\n")
+
+    assert File.read!(Path.join(dir, "opened")) ==
+             "https://github.com/o/r/issues/new?title=Drafted+over+MCP&body=one+%26+two%0Athree\n"
+  end
+
   test "serve answers initialize on stdout, nothing else, and exits 0 at EOF" do
     err = Path.join(System.tmp_dir!(), "fot-smoke-#{System.unique_integer([:positive])}.err")
 

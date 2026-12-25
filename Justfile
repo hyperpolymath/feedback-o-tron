@@ -41,7 +41,7 @@ lint: build fmt
 
 # Everything besides `just test`: lint, types, known vulnerabilities, the
 # built binary, the consent proof, and the C library if Zig is installed
-quality: lint consent ffi-test
+quality: lint consent review-mutants ffi-test
     # the consent proof removes the binary it built
     cd {{engine}} && mix escript.build
     cd {{engine}} && mix test --only escript
@@ -68,6 +68,11 @@ smoke: escript
 # Slower (two escript builds); CI runs it on every push.
 consent: escript
     cd {{engine}} && scripts/consent_bypass_check.sh --self-test
+
+# Break `feedback-o-tron review` in ten ways, in a copy, and require its tests
+# to notice each one
+review-mutants: deps
+    cd {{engine}} && scripts/review_mutants.sh
 
 # Run the engine in the foreground; Ctrl-D on stdin stops it
 serve: escript

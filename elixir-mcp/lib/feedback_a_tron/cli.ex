@@ -7,7 +7,7 @@ defmodule FeedbackATron.CLI do
   Supports both direct CLI usage and MCP server mode for Claude integration.
   """
 
-  alias FeedbackATron.{Channel, Consent, Submitter}
+  alias FeedbackATron.{Channel, Consent, Review, Submitter}
 
   @spec main([String.t()]) :: no_return()
   def main(args) do
@@ -55,6 +55,15 @@ defmodule FeedbackATron.CLI do
       {:submit, issue, submit_opts} ->
         submit(issue, submit_opts, opts)
 
+      {:review, action} ->
+        {:ok, _} = Application.ensure_all_started(:feedback_a_tron)
+
+        case action do
+          :list -> Review.list()
+          {:discard, id} -> Review.discard(id)
+          {:show, id} -> Review.run(id, Keyword.take(opts, [:ask, :browser]))
+        end
+
       {:version} ->
         IO.puts("feedback-o-tron v#{version()}")
         {:halt, 0}
@@ -74,6 +83,7 @@ defmodule FeedbackATron.CLI do
   @spec parse_args([String.t()]) ::
           {:serve, keyword()}
           | {:submit, map(), keyword()}
+          | {:review, :list | {:show | :discard, String.t()}}
           | {:version}
           | {:help}
           | {:error, String.t()}
@@ -91,6 +101,12 @@ defmodule FeedbackATron.CLI do
       {:error, msg} -> {:error, msg}
     end
   end
+
+  def parse_args(["review"]), do: {:review, :list}
+  def parse_args(["review", id, "--discard"]), do: {:review, {:discard, id}}
+  def parse_args(["review", "-" <> _ = flag | _]), do: {:error, "Unknown review flag: #{flag}"}
+  def parse_args(["review", id]), do: {:review, {:show, id}}
+  def parse_args(["review" | _]), do: {:error, "review takes one draft id"}
 
   def parse_args([]), do: {:help}
   def parse_args([other | _]), do: {:error, "Unknown command: #{other}"}
@@ -216,11 +232,13 @@ defmodule FeedbackATron.CLI do
     """
   end
 
-  defp indent(text) do
+  @doc false
+  def indent(text) do
     text |> visible() |> String.split("\n") |> Enum.map_join("\n", &("    " <> &1))
   end
 
-  defp one_line(text), do: text |> to_string() |> visible() |> String.replace("\n", "\\n")
+  @doc false
+  def one_line(text), do: text |> to_string() |> visible() |> String.replace("\n", "\\n")
 
   # Consent is given to what is on the screen, so nothing in the report may
   # change what the screen shows. Escape sequences and carriage returns can
@@ -258,7 +276,8 @@ defmodule FeedbackATron.CLI do
   # a closed stdin); :io.columns/0 is the older proxy for the same question.
   # The floor is OTP 27 (issue #97), so :prim_tty is always present; the
   # fallback is kept for anyone building against an older OTP by hand.
-  defp stdin_tty? do
+  @doc false
+  def stdin_tty? do
     if Code.ensure_loaded?(:prim_tty) and function_exported?(:prim_tty, :isatty, 1) do
       :prim_tty.isatty(:stdin) == true
     else
@@ -488,6 +507,7 @@ defmodule FeedbackATron.CLI do
     USAGE:
         feedback-o-tron serve [--no-stdio] [--no-http] [--http-port N]
         feedback-o-tron submit --repo REPO --title TITLE --body BODY [OPTIONS]
+        feedback-o-tron review [ID [--discard]]
         feedback-o-tron --version
         feedback-o-tron --help
 
@@ -521,6 +541,14 @@ defmodule FeedbackATron.CLI do
         terminal; there is no --yes flag.
         Exit codes: 0 sent (or dry run); 1 bad arguments or a destination
         failed; 3 not sent.
+
+    REVIEW (experimental, GitHub only):
+        Without an ID, lists the drafts an assistant left for you. With one,
+        shows it, asks, and opens GitHub's new-issue page filled in, for you to
+        submit. Needs no token. Opening the page gives GitHub the text, so it
+        is asked first and refused without a terminal. Drafts are private files
+        and expire after 14 days; --discard deletes one now.
+        Exit codes: 0 handed over; 1 no such draft; 3 nothing was opened.
 
     CREDENTIALS:
         GitHub: `gh auth login` (the gh CLI's token is used), or GITHUB_TOKEN.

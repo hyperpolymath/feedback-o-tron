@@ -52,8 +52,15 @@ First tag: what it means is for the owner to decide, and no tag exists yet.
 At the least, `just test` and `just quality` pass, and the tool has been in
 real use for a week.
 
-Open items: a draft made at the MCP or HTTP door is not kept, so a person
-has to retype it to send it; the forge is not searched for duplicates before
+Being tried: an assistant drafts, the tool keeps that exact draft, and
+`feedback-o-tron review` shows it and opens GitHub's page filled in, for the
+person to submit. Tested with a stand-in browser only. Before it could be a
+release: open real filled-in pages while signed in, for a repository with
+issue forms, one without, and one that is not yours.
+
+Open items: a draft for a platform other than GitHub is not kept, so a person
+has to retype it to send it; a container keeps its drafts inside itself, where
+`review` on the host does not see them; the forge is not searched for duplicates before
 a CLI send; the consent preview names the platform but not the configured
 server; an MCP or HTTP caller that misspells a platform gets a GitHub draft;
 nothing uses the C library in `ffi/zig`; SonarCloud project/token/Automatic Analysis (owner);
