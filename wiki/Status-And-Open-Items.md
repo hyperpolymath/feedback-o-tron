@@ -1,6 +1,6 @@
 <!-- berrywiki
-id: b7688221-a65d-5295-b4b4-d4a9efc8c272
-parent: 5b36ed14-2644-52bd-b594-6eb5b3cd1c09
+id: 01a2ac03-f06d-877b-ae81-b29cecafce5b
+parent: 01a2ac03-f062-83c1-8527-8ab4fb343f91
 position: 6
 kind: page
 tags:
@@ -26,25 +26,51 @@ appear in the list of checks on a commit or pull request, which can look all
 green. Look at the Actions tab as well, or list the runs that ended in
 `failure` or `startup_failure`.
 
-| Workflow | Failing since | Likely cause | To repair |
-|---|---|---|---|
-| Governance | October 2026 | Calls `hyperpolymath/standards`; the callers that work use `metadatastician/standards` | Change the owner |
-| Scorecard | October 2026 | The same | Change the owner |
-| Hypatia | about November 2026 | The same, and passes secrets the shared workflow does not declare | Change the owner; pass only declared secrets |
-| Mirror | last success 13/08/2026 | The same as Hypatia | **Leave off** until the owner says yes: once it starts, it pushes to other forges |
+| Workflow | Last success | State |
+|---|---|---|
+| Mirror | 13/08/2026 | **Left off** until the owner says yes: once it starts, it pushes to other forges |
 
-The causes are read from the files and the dates; GitHub's own error messages
-have not been seen.
+Governance (last success 01/10/2026), Hypatia (14/10/2026) and Scorecard
+(15/10/2026) were on this list until they were repaired on 25/12/2026. All
+three called `hyperpolymath/standards`, and GitHub's own answer to starting
+them by hand was "workflow was not found". The address is now
+`metadatastician/standards`. Two had a second cause, which showed only once
+the address was right:
+
+- Hypatia passed `GITHUB_TOKEN`, a secret the shared workflow does not declare.
+- Scorecard did not grant `actions: read`, which the shared workflow asks for.
+
+Mirror calls the old address too. The shared workflow declares every secret it
+passes, so correcting the address alone is likely to start it.
 
 Secret Scanner was a fifth, down from 24/12/2026 04:27 UTC until it was
 repaired the same day. #134 passed it a secret the shared workflow does not
 declare, and moved it back to a version whose jobs fail during setup.
 
-On every push to `main` it scans the whole history and reports three findings:
-an example in the documentation of `plug_crypto`, once in each of two old
-commits, and a made-up token in an old version of `audit_log_test.exs`. None is
-a real secret. The owner decides whether to exempt those three; until then the
-`scan / gitleaks` check is red on `main`, and green on pull requests.
+On every push to `main` it scans the whole history. Until 25/12/2026 it reported
+three findings there: an example in the documentation of `plug_crypto`, once in
+each of two old commits, and a made-up token in an old version of
+`audit_log_test.exs`. None is a real secret. The owner agreed to exempt those
+three, and `.gitleaksignore` lists each by its exact fingerprint. Any other
+finding still fails the `scan / gitleaks` check.
+
+## What the repaired workflows report
+
+From the first runs, on 25/12/2026. Governance also refused the ids of the
+seven wiki pages and of the Julia package, which were not version 8. They have
+new ones (`ESTATE-UUID-V8`, profile T). The lockfile job is still red, and the
+repair did not cause it.
+
+| Check | Finding | To settle it |
+|---|---|---|
+| Governance: Actions lockfile | `actions.lock` has no entry for Governance, Hypatia, Scorecard, Mirror and Deed/K9, and lacks actions used by SonarCloud and Wiki mirror | Run `gh actions-lock`; do not edit the file by hand |
+| Hypatia (does not block) | `elixir-ci.yml` is said to hide formatting failures with `\|\| true` | False alarm: the step still ends with `exit 1` |
+| Hypatia (does not block) | One critical "hardcoded secret" in `file_store.ex` | False alarm: example tokens in the documentation |
+| Hypatia (does not block) | Its pons scan ended in an error, so it gave no result; it skips Elixir files | In the shared workflow, not here |
+| Scorecard | Zero for branch protection, code review, fuzzing and the best-practices badge | Owner: settings and policy |
+
+`HYPATIA_SCAN_PAT` is not set, so Governance does not check the live Actions
+policy.
 
 ## Other items
 
