@@ -50,11 +50,26 @@ defmodule FeedbackATron.EscriptSmokeTest do
 
   # In the built binary modules load on first use, so this cannot be checked
   # from inside a test VM: every name except github used to be refused here.
-  test "every platform name is accepted" do
-    platforms = FeedbackATron.Channel.registry() |> Map.keys() |> Enum.map(&to_string/1)
+  test "every platform that is built is accepted" do
+    platforms =
+      for platform <- Map.keys(FeedbackATron.Channel.registry()),
+          FeedbackATron.Channel.built(platform) == :ok,
+          do: to_string(platform)
+
+    assert length(platforms) == 12
     args = ["submit", "--repo", "o/r", "--title", "T", "--body", "B", "--dry-run"]
     {out, 0} = System.cmd(@bin, args ++ Enum.flat_map(platforms, &["--platform", &1]))
     for name <- platforms, do: assert(out =~ "[DRY RUN] #{name}: Would submit")
+  end
+
+  test "a platform that is not built is refused, even for a dry run" do
+    args = ["submit", "--repo", "o/r", "--title", "T", "--body", "B", "--dry-run", "--platform"]
+
+    for name <- ["email", "reddit"] do
+      {out, 1} = System.cmd(@bin, args ++ [name], stderr_to_stdout: true)
+      assert out =~ "Error: #{name} is not built yet."
+      refute out =~ "Would submit"
+    end
   end
 
   test "an unknown platform is refused, and the known ones are named" do

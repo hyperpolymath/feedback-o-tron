@@ -382,6 +382,8 @@ defmodule FeedbackATron.CLI do
 
     case Channel.platform_from_string(platform) do
       {:ok, name} ->
+        # Refused here, so nobody is asked to confirm a report that cannot go.
+        with {:error, %{error: reason}} <- Channel.built(name), do: raise("#{name} is #{reason}")
         parse_flags(rest, Keyword.put(acc, :platforms, Enum.uniq(platforms ++ [name])))
 
       :error ->
@@ -507,7 +509,7 @@ defmodule FeedbackATron.CLI do
         --body BODY         Issue body (Markdown)
         --platform NAME     github (default), gitlab, bitbucket, codeberg, bugzilla; repeatable.
                             Experimental: discord, discourse, jira, mailman, matrix, nntp, sourcehut.
-                            Not usable yet: email (use mailman), reddit
+                            Not built yet, and refused: email (use mailman), reddit
         --label LABEL       Apply a label; repeatable
         --component NAME    Bugzilla component
         --version VER       Bugzilla version

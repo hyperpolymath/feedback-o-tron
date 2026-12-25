@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
-// feedback-o-tron FFI Build Configuration
+//
+// Zig 0.16.0 (the version the estate pins).
+//   zig build        libraries and header into zig-out/
+//   zig build test   call the shared library from a C program
 
 const std = @import("std");
 
@@ -8,88 +11,40 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    // Shared library (.so, .dylib, .dll)
-    const lib = b.addSharedLibrary(.{
+    const shared = library(b, target, optimize, .dynamic);
+    const static = library(b, target, optimize, .static);
+    shared.installHeader(b.path("include/feedback_o_tron.h"), "feedback_o_tron.h");
+    b.installArtifact(shared);
+    b.installArtifact(static);
+
+    const caller = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });
+    caller.addCSourceFile(.{
+        .file = b.path("test/call_from_c.c"),
+        .flags = &.{ "-Wall", "-Wextra", "-Werror" },
+    });
+    caller.linkLibrary(shared);
+    const program = b.addExecutable(.{ .name = "call_from_c", .root_module = caller });
+
+    const run = b.addRunArtifact(program);
+    run.expectExitCode(0);
+    b.step("test", "Call the shared library from C").dependOn(&run.step);
+}
+
+fn library(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    linkage: std.builtin.LinkMode,
+) *std.Build.Step.Compile {
+    return b.addLibrary(.{
         .name = "feedback_o_tron",
-        .root_source_file = b.path("src/main.zig"),
-        .target = target,
-        .optimize = optimize,
+        .linkage = linkage,
+        .version = .{ .major = 1, .minor = 0, .patch = 0 },
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        }),
     });
-
-    // Set version
-    lib.version = .{ .major = 1, .minor = 0, .patch = 0 };
-
-    // Static library (.a)
-    const lib_static = b.addStaticLibrary(.{
-        .name = "feedback_o_tron",
-        .root_source_file = b.path("src/main.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    // Install artifacts
-    b.installArtifact(lib);
-    b.installArtifact(lib_static);
-
-    // Generate header file for C compatibility
-    const header = b.addInstallHeader(
-        b.path("include/feedback_o_tron.h"),
-        "feedback_o_tron.h",
-    );
-    b.getInstallStep().dependOn(&header.step);
-
-    // Unit tests
-    const lib_tests = b.addTest(.{
-        .root_source_file = b.path("src/main.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    const run_lib_tests = b.addRunArtifact(lib_tests);
-
-    const test_step = b.step("test", "Run library tests");
-    test_step.dependOn(&run_lib_tests.step);
-
-    // Integration tests
-    const integration_tests = b.addTest(.{
-        .root_source_file = b.path("test/integration_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    integration_tests.linkLibrary(lib);
-
-    const run_integration_tests = b.addRunArtifact(integration_tests);
-
-    const integration_test_step = b.step("test-integration", "Run integration tests");
-    integration_test_step.dependOn(&run_integration_tests.step);
-
-    // Documentation
-    const docs = b.addTest(.{
-        .root_source_file = b.path("src/main.zig"),
-        .target = target,
-        .optimize = .Debug,
-    });
-
-    const docs_step = b.step("docs", "Generate documentation");
-    docs_step.dependOn(&b.addInstallDirectory(.{
-        .source_dir = docs.getEmittedDocs(),
-        .install_dir = .prefix,
-        .install_subdir = "docs",
-    }).step);
-
-    // Benchmark (if needed)
-    const bench = b.addExecutable(.{
-        .name = "feedback_o_tron-bench",
-        .root_source_file = b.path("bench/bench.zig"),
-        .target = target,
-        .optimize = .ReleaseFast,
-    });
-
-    bench.linkLibrary(lib);
-
-    const run_bench = b.addRunArtifact(bench);
-
-    const bench_step = b.step("bench", "Run benchmarks");
-    bench_step.dependOn(&run_bench.step);
 }

@@ -39,6 +39,20 @@ fmt-write:
 # Compile clean and check formatting
 lint: build fmt
 
+# Everything besides `just test`: lint, types, known vulnerabilities, the
+# built binary, the consent proof, and the C library if Zig is installed
+quality: lint consent ffi-test
+    # the consent proof removes the binary it built
+    cd {{engine}} && mix escript.build
+    cd {{engine}} && mix test --only escript
+    cd {{engine}} && mix hex.audit
+    cd {{engine}} && mix dialyzer
+
+# Build the C library and call it from a C program (Zig 0.16.0)
+ffi-test:
+    @if command -v zig >/dev/null; then cd ffi/zig && zig build test --summary all; \
+    else echo "ffi-test SKIPPED: zig is not installed (0.16.0, see mise.toml)"; fi
+
 # Build the standalone binary at elixir-mcp/feedback-o-tron
 escript: deps
     cd {{engine}} && mix escript.build

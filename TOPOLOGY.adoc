@@ -59,7 +59,7 @@
                         │  Idris2 contract spec (real, CI-checked)│
                         │  src/abi/FeedbackOTron/Contract.idr     │
                         │  + Elixir FormValidator runtime boundary│
-                        │  Zig FFI = stub (no FFI enforcement)    │
+                        │  Zig FFI builds; nothing calls it yet   │
                         └───────────────────┬─────────────────────┘
                                             │
                                             ▼

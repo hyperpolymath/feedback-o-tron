@@ -50,7 +50,7 @@ per-component completion dashboard.
 
 == Future Directions
 
-* *Full FFI enforcement* — replace the stub Zig bridge so the validated payload
+* *Full FFI enforcement* — extend the Zig C library so the validated payload
   physically crosses an Idris2-backed boundary instead of the runtime mirroring
   the spec
 * *Forge-side clustering* — group recurring themes on the forge (linked issues,
