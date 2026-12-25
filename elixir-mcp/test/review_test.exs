@@ -416,6 +416,23 @@ defmodule FeedbackATron.ReviewTest do
       refute File.exists?(body)
     end
 
+    test "the copy for pasting goes with its draft, however new it is", %{drafts: dir} do
+      expired = fn ->
+        draft = save!(report())
+        {:ok, body} = Drafts.export_body(draft)
+        File.touch!(Path.join(dir, draft.id <> ".json"), System.os_time(:second) - 15 * 86_400)
+        {draft.id, body}
+      end
+
+      {_id, body} = expired.()
+      assert Drafts.list() == []
+      refute File.exists?(body)
+
+      {id, body} = expired.()
+      Drafts.delete(id)
+      refute File.exists?(body)
+    end
+
     test "an id is never used as a path", %{drafts: dir} do
       save!(report())
       outside = Path.join(Path.dirname(dir), "0123456789abcdef.json")

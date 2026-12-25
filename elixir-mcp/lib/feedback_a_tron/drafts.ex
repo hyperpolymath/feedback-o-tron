@@ -13,7 +13,8 @@ defmodule FeedbackATron.Drafts do
 
   Unlike the audit log and the submission history, a draft has to hold the body
   of the report. So the files are readable by their owner only, go away when the
-  report is filed or discarded, and expire after 14 days.
+  report is filed or discarded, and expire after 14 days. Nothing runs in the
+  background: an expired draft is deleted the next time drafts are used.
   """
 
   alias FeedbackATron.StateDir
@@ -80,7 +81,7 @@ defmodule FeedbackATron.Drafts do
   @spec load(String.t()) :: {:ok, t()} | {:error, :not_found | :changed}
   def load(id) do
     # The id becomes a file name, so it is checked before it is used as one.
-    with true <- id =~ ~r/\A[0-9a-f]{16}\z/,
+    with true <- id?(id),
          {:ok, dir} <- dir(),
          {:ok, json} <- File.read(path(dir, id)) do
       decode(json, id)
@@ -112,7 +113,7 @@ defmodule FeedbackATron.Drafts do
   @doc "Forget a draft, and the copy `export_body/1` made."
   @spec delete(String.t()) :: :ok
   def delete(id) do
-    with {:ok, _draft_or_changed} <- known(id), {:ok, dir} <- dir() do
+    with true <- id?(id), {:ok, dir} <- dir() do
       File.rm(path(dir, id))
       File.rm(body_path(dir, id))
     end
@@ -127,13 +128,6 @@ defmodule FeedbackATron.Drafts do
          path = body_path(dir, id),
          :ok <- write(path, body) do
       {:ok, path}
-    end
-  end
-
-  defp known(id) do
-    case load(id) do
-      {:error, :not_found} -> :error
-      other -> {:ok, other}
     end
   end
 
@@ -199,6 +193,8 @@ defmodule FeedbackATron.Drafts do
 
   defp text?(value), do: is_binary(value) and String.valid?(value)
 
+  defp id?(id), do: id =~ ~r/\A[0-9a-f]{16}\z/
+
   # Not StateDir.ensure!/1: its fallback is a directory only this run knows,
   # and a draft is there to be read by another one.
   defp dir do
@@ -211,10 +207,13 @@ defmodule FeedbackATron.Drafts do
 
   defp expire(dir) do
     oldest = System.os_time(:second) - @max_age_s
+    paths = for name <- File.ls!(dir), do: Path.join(dir, name)
+    for path <- paths, modified(path) < oldest, do: File.rm(path)
 
-    for name <- File.ls!(dir),
-        path = Path.join(dir, name),
-        modified(path) < oldest,
+    # A copy for pasting is newer than its draft, and must not outlive it.
+    for path <- paths,
+        Path.extname(path) == ".md",
+        not File.exists?(Path.rootname(path) <> ".json"),
         do: File.rm(path)
   end
 

@@ -91,7 +91,7 @@ feedback-o-tron review ID               # read one, then choose what happens
 feedback-o-tron review ID --discard     # delete one
 ----
 
-`review` shows the whole draft and asks. On `y` it opens GitHub's new-issue page filled in, and you press Submit yourself. It needs no token. *Opening the page already gives GitHub the text, even if you never press Submit*, and your browser may remember the address; choose `p` to copy the text from a private file instead. Reports too long for a link can only be copied. Drafts expire after 14 days, and go when you say the report is filed.
+`review` shows the whole draft and asks. On `y` it opens GitHub's new-issue page filled in, and you press Submit yourself. It needs no token. *Opening the page already gives GitHub the text, even if you never press Submit*, and your browser may remember the address; choose `p` to copy the text from a private file instead. Reports too long for a link can only be copied. Drafts expire after 14 days, and go when you say the report is filed; an expired draft is deleted the next time the tool uses drafts.
 
 GitHub fills in the text fields of an issue form from a link, but not its lists of choices; `review` tells you which to pick. This has been tested with a stand-in browser. GitHub's own page has not been tested yet.
 
