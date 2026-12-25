@@ -40,11 +40,12 @@ Secret Scanner was a fifth, down from 24/12/2026 04:27 UTC until it was
 repaired the same day. #134 passed it a secret the shared workflow does not
 declare, and moved it back to a version whose jobs fail during setup.
 
-On every push to `main` it scans the whole history and reports three findings:
+On every push to `main` it scans the whole history. Three old findings are
+exempt, by the owner's decision of 25/12/2026, because none is a real secret:
 an example in the documentation of `plug_crypto`, once in each of two old
-commits, and a made-up token in an old version of `audit_log_test.exs`. None is
-a real secret. The owner decides whether to exempt those three; until then the
-`scan / gitleaks` check is red on `main`, and green on pull requests.
+commits, and a made-up token in an old version of `audit_log_test.exs`. They
+are listed in `.gitleaksignore`, one commit and line each. Anything else turns
+`scan / gitleaks` red.
 
 ## Other items
 

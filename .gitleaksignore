@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+#
+# Findings in the git history that were checked one by one and are not secrets.
+# Exempted by the owner on 2026-12-25. Each line is one finding in one commit
+# (commit:file:rule:line), so the same text in any other commit is still
+# reported. Never add a line for something that was once a real secret: revoke
+# the secret instead.
+
+# An iex> example in the public documentation of the plug_crypto library, from
+# when elixir-mcp/deps was committed by mistake. The same line in two commits.
+a837cdb7d883cef69b37146fdc8551544ae380c3:elixir-mcp/deps/plug_crypto/lib/plug/crypto.ex:generic-api-key:237
+cf015d5bd739cd624b972f51c9877f82fef04a97:elixir-mcp/deps/plug_crypto/lib/plug/crypto.ex:generic-api-key:237
+
+# A made-up token in a test that checks the audit log removes tokens.
+c34788236235f47010639956cc14c50788309479:elixir-mcp/test/audit_log_test.exs:generic-api-key:128
