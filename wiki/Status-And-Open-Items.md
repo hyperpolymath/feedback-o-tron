@@ -1,6 +1,6 @@
 <!-- berrywiki
-id: b7688221-a65d-5295-b4b4-d4a9efc8c272
-parent: 5b36ed14-2644-52bd-b594-6eb5b3cd1c09
+id: 01a2ac03-f06d-877b-ae81-b29cecafce5b
+parent: 01a2ac03-f062-83c1-8527-8ab4fb343f91
 position: 6
 kind: page
 tags:
@@ -55,12 +55,13 @@ a real secret. The owner decides whether to exempt those three; until then the
 
 ## What the repaired workflows report
 
-From the first runs, on 25/12/2026. Three Governance jobs are red. None of the
-three is caused by the repair.
+From the first runs, on 25/12/2026. Governance also refused the ids of the
+seven wiki pages and of the Julia package, which were not version 8. They have
+new ones (`ESTATE-UUID-V8`, profile T). The lockfile job is still red, and the
+repair did not cause it.
 
 | Check | Finding | To settle it |
 |---|---|---|
-| Governance: UUID v7 and v8 (two jobs, one check) | The page ids in seven `wiki/` pages and the package id in `julia-stats/Project.toml` are not version 8 | Owner: give them new ids, or mark them as external |
 | Governance: Actions lockfile | `actions.lock` has no entry for Governance, Hypatia, Scorecard, Mirror and Deed/K9, and lacks actions used by SonarCloud and Wiki mirror | Run `gh actions-lock`; do not edit the file by hand |
 | Hypatia (does not block) | `elixir-ci.yml` is said to hide formatting failures with `\|\| true` | False alarm: the step still ends with `exit 1` |
 | Hypatia (does not block) | One critical "hardcoded secret" in `file_store.ex` | False alarm: example tokens in the documentation |
