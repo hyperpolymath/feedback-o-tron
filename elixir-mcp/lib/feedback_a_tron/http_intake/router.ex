@@ -11,7 +11,7 @@ defmodule FeedbackATron.HTTPIntake.Router do
   logging, dedup and rate-limiting all behave identically.
 
   Like the MCP door, this door never sends. Consent is a person reading the whole
-  payload at a terminal and typing y (`feedback-o-tron submit ...`); it cannot be
+  payload at a terminal and typing y (`feedback-o-tron review ...`); it cannot be
   asserted over the wire, so a report filed here comes back
   `drafted_needs_human_consent`.
 
@@ -33,10 +33,6 @@ defmodule FeedbackATron.HTTPIntake.Router do
 
   alias FeedbackATron.{Params, Submitter}
   alias FeedbackATron.Synthesis.{Research, Synthesizer}
-
-  # SP1b pre-ledger rule: see the moduledoc. Kept identical in substance to the
-  # MCP door's wording so a cartridge relaying either sees the same sentence.
-  @needs_consent_detail "This door never sends. The report was drafted and checked for duplicates, but filing it requires a person: run `feedback-o-tron submit ...` at a terminal, read the whole payload, and type y."
 
   plug(:refuse_web_pages)
   plug(:match)
@@ -222,13 +218,8 @@ defmodule FeedbackATron.HTTPIntake.Router do
         {:ok, %{platform: platform, status: :dry_run, would_submit: issue}} ->
           %{platform: platform, status: "dry_run", title: issue.title}
 
-        {:ok, %{platform: platform, status: :drafted_needs_human_consent, would_submit: issue}} ->
-          %{
-            platform: platform,
-            status: "drafted_needs_human_consent",
-            title: issue.title,
-            detail: @needs_consent_detail
-          }
+        {:ok, %{status: :drafted_needs_human_consent} = result} ->
+          Params.drafted(result)
 
         {:error, %{platform: platform, error: error}} ->
           %{platform: platform, status: "error", error: Params.error_text(error)}

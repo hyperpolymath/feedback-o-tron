@@ -23,7 +23,17 @@ defmodule FeedbackATron.Submitter do
   use GenServer
   require Logger
 
-  alias FeedbackATron.{Channel, Consent, Credentials, Deduplicator, AuditLog, RateLimiter, Retry}
+  alias FeedbackATron.{
+    Channel,
+    Consent,
+    Credentials,
+    Deduplicator,
+    Drafts,
+    AuditLog,
+    RateLimiter,
+    Retry
+  }
+
   alias FeedbackATron.Synthesis.{FormRenderer, FormValidator, TemplateFetcher}
 
   # Client API
@@ -146,7 +156,8 @@ defmodule FeedbackATron.Submitter do
                    %{
                      platform: platform,
                      status: :drafted_needs_human_consent,
-                     would_submit: issue
+                     would_submit: issue,
+                     draft: keep_draft(platform, issue, opts)
                    }}
 
                 true ->
@@ -205,6 +216,17 @@ defmodule FeedbackATron.Submitter do
     result = Map.get(state.submissions, submission_id, :not_found)
     {:reply, result, state}
   end
+
+  # `feedback-o-tron review` can hand over GitHub drafts only.
+  defp keep_draft(:github, issue, opts) do
+    case Drafts.save(issue, Keyword.get(opts, :labels, [])) do
+      {:ok, draft} -> {:kept, draft.id}
+      {:error, reason} -> {:not_kept, reason}
+    end
+  end
+
+  defp keep_draft(platform, _issue, _opts),
+    do: {:not_kept, "only GitHub drafts are, not #{platform}"}
 
   # Platform-specific submission — delegates to Channel behaviour modules.
   #
@@ -326,8 +348,25 @@ defmodule FeedbackATron.Submitter do
 
           :ok ->
             log_template_attempt(issue, template_file, true, %{})
-            {:ok, Map.put(issue, :body, FormRenderer.render(form, template_data))}
+
+            {:ok,
+             issue
+             |> Map.put(:body, FormRenderer.render(form, template_data))
+             |> Map.put(:form, %{template: template_file, fields: answers(form, template_data)})}
         end
+    end
+  end
+
+  # The answers one by one, for a link that fills in the form itself.
+  defp answers(form, template_data) do
+    for %{type: type} = field <- form.fields, type != :markdown do
+      %{
+        id: field.id,
+        label: field.label,
+        fillable: type in [:input, :textarea],
+        render: Map.get(field, :render),
+        value: template_data[field.id]
+      }
     end
   end
 

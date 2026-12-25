@@ -80,7 +80,7 @@ defmodule FeedbackATron.MCP.ServerStdioTest do
 
       # The door drafted the report and said so in words a person can read.
       assert text =~ "drafted_needs_human_consent"
-      assert text =~ "feedback-o-tron submit"
+      assert text =~ "feedback-o-tron review"
 
       # Nothing was filed, and the summary counts it honestly.
       refute text =~ ~s("status":"success")
