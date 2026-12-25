@@ -18,6 +18,10 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Added
 
+* feat: (experimental) `+feedback-o-tron review+` shows a GitHub report that
+an assistant drafted and, on a typed y, opens GitHub's new-issue page filled
+in. Such drafts, *including their text*, are now kept in private files for up
+to 14 days
 * feat: comprehensive repo improvements — error types, rate limiting,
 retry, BGP/RPKI, tests, CI
 * feat: comprehensive repo improvements — tests, docs, credential

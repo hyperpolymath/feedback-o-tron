@@ -38,9 +38,9 @@ defmodule FeedbackATron.StateDir do
   @doc "Create `dir` owner-only if needed and return a directory that is safe to write to."
   @spec ensure!(Path.t()) :: Path.t()
   def ensure!(dir \\ configured()) do
-    case make_private(dir) do
-      {:ok, private} ->
-        private
+    case private(dir) do
+      {:ok, private_dir} ->
+        private_dir
 
       {:error, reason} ->
         fallback =
@@ -82,12 +82,16 @@ defmodule FeedbackATron.StateDir do
     end
   end
 
-  defp make_private(dir) do
+  @doc """
+  As `ensure!/1`, but an error instead of a directory only this run knows about.
+  """
+  @spec private(Path.t()) :: {:ok, Path.t()} | {:error, File.posix()}
+  def private(dir) do
     cond do
       not File.exists?(dir) -> own(dir)
       not exposed?(dir) -> own(dir)
       Path.basename(dir) == @dir_name -> own(dir)
-      true -> make_private(Path.join(dir, @dir_name))
+      true -> private(Path.join(dir, @dir_name))
     end
   end
 

@@ -13,11 +13,6 @@ defmodule FeedbackATron.MCP.Tools.SubmitFeedback do
   alias FeedbackATron.{Params, Submitter}
   require Logger
 
-  # SP1b pre-ledger rule: this door never sends. Consent is a person typing y
-  # at a terminal after reading the whole payload; it cannot be asserted over
-  # the wire, so every report filed through here comes back drafted.
-  @needs_consent_detail "This door never sends. The report was drafted and checked for duplicates, but filing it requires a person: run `feedback-o-tron submit ...` at a terminal, read the whole payload, and type y."
-
   @impl true
   def name, do: "submit_feedback"
 
@@ -30,10 +25,11 @@ defmodule FeedbackATron.MCP.Tools.SubmitFeedback do
     Can submit to multiple platforms simultaneously.
     Includes deduplication to avoid creating duplicate issues.
 
-    This door drafts and dedup-checks; it never files. Nothing leaves the
-    machine until a person runs `feedback-o-tron submit ...` at a terminal,
-    reads the whole payload and types y. There is no way to assert that
-    consent from here.
+    This door drafts and dedup-checks; it never files. A GitHub draft is kept
+    and the answer names it. Nothing leaves the machine until a person runs
+    `feedback-o-tron review DRAFT_ID` at a terminal, reads the whole report
+    and types y. There is no way to assert that consent from here: tell your
+    user the command.
 
     Recommended interactive loop:
     1. research_feedback — check for duplicates and discover the repo's templates
@@ -135,13 +131,8 @@ defmodule FeedbackATron.MCP.Tools.SubmitFeedback do
         {:ok, %{platform: platform, status: :dry_run, would_submit: issue}} ->
           %{platform: platform, status: "dry_run", title: issue.title}
 
-        {:ok, %{platform: platform, status: :drafted_needs_human_consent, would_submit: issue}} ->
-          %{
-            platform: platform,
-            status: "drafted_needs_human_consent",
-            title: issue.title,
-            detail: @needs_consent_detail
-          }
+        {:ok, %{status: :drafted_needs_human_consent} = result} ->
+          Params.drafted(result)
 
         {:error, %{platform: platform, error: error}} ->
           %{platform: platform, status: "error", error: Params.error_text(error)}
