@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# Exact gitleaks findings the owner has agreed to exempt. Each line is one
+# finding: commit:file:rule:line. Nothing else in these files, commits or rules
+# is exempt. Do not add a path-wide or rule-wide exemption here.
+
+# Made-up token in an old version of a test that checks tokens are stripped.
+c34788236235f47010639956cc14c50788309479:elixir-mcp/test/audit_log_test.exs:generic-api-key:128
+
+# Example in the public documentation of plug_crypto 2.1.1 (Plug.Crypto.verify/4),
+# from when the dependency was committed, once in each of two commits.
+a837cdb7d883cef69b37146fdc8551544ae380c3:elixir-mcp/deps/plug_crypto/lib/plug/crypto.ex:generic-api-key:237
+cf015d5bd739cd624b972f51c9877f82fef04a97:elixir-mcp/deps/plug_crypto/lib/plug/crypto.ex:generic-api-key:237
