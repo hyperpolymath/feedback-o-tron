@@ -1,5 +1,6 @@
 name = "FeedbackStats"
-uuid = "f33db4c1-0000-0000-0000-000000000001"
+# ESTATE-UUID-V8 profile T (ADR-008).
+uuid = "01a2ac03-f07c-86c7-83b4-13bf221edbfc"
 authors = ["Jonathan D.A. Jewell"]
 version = "0.1.0"
 
