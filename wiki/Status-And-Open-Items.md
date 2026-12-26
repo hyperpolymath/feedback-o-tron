@@ -28,7 +28,7 @@ green. Look at the Actions tab as well, or list the runs that ended in
 
 | Workflow | Last success | State |
 |---|---|---|
-| Mirror | 13/08/2026 | **Left off** until the owner says yes: once it starts, it pushes to other forges |
+| Mirror | 13/08/2026 | **Switched off on purpose** on 26/12/2026 (`if: false`): when on, it pushes to other forges |
 
 Governance (last success 01/10/2026), Hypatia (14/10/2026) and Scorecard
 (15/10/2026) were on this list until they were repaired on 25/12/2026. All
@@ -40,8 +40,9 @@ the address was right:
 - Hypatia passed `GITHUB_TOKEN`, a secret the shared workflow does not declare.
 - Scorecard did not grant `actions: read`, which the shared workflow asks for.
 
-Mirror calls the old address too. The shared workflow declares every secret it
-passes, so correcting the address alone is likely to start it.
+Mirror called the old address too, and was off only because of that. Its address
+is now correct and its job has `if: false`, so it is skipped and pushes nothing.
+To turn mirroring on, the owner removes that line.
 
 Secret Scanner was a fifth, down from 24/12/2026 04:27 UTC until it was
 repaired the same day. #134 passed it a secret the shared workflow does not
@@ -58,12 +59,11 @@ finding still fails the `scan / gitleaks` check.
 
 From the first runs, on 25/12/2026. Governance also refused the ids of the
 seven wiki pages and of the Julia package, which were not version 8. They have
-new ones (`ESTATE-UUID-V8`, profile T). The lockfile job is still red, and the
-repair did not cause it.
+new ones (`ESTATE-UUID-V8`, profile T). The lockfile was
+regenerated with `gh actions-lock` and the shared repair scripts on 26/12/2026.
 
 | Check | Finding | To settle it |
 |---|---|---|
-| Governance: Actions lockfile | `actions.lock` has no entry for Governance, Hypatia, Scorecard, Mirror and Deed/K9, and lacks actions used by SonarCloud and Wiki mirror | Run `gh actions-lock`; do not edit the file by hand |
 | Hypatia (does not block) | `elixir-ci.yml` is said to hide formatting failures with `\|\| true` | False alarm: the step still ends with `exit 1` |
 | Hypatia (does not block) | One critical "hardcoded secret" in `file_store.ex` | False alarm: example tokens in the documentation |
 | Hypatia (does not block) | Its pons scan ended in an error, so it gave no result; it skips Elixir files | In the shared workflow, not here |
