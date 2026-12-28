@@ -20,7 +20,7 @@ jobs:
       actions: read
       contents: read
       security-events: write
-    uses: metadatastician/standards/.github/workflows/hypatia-scan-reusable.yml@e221196faffed8463cb7361fd33feba47f3cec2b
+    uses: metadatastician/standards/.github/workflows/hypatia-scan-reusable.yml@4fb583bb942612809c1db3b050d90b1aec7dff19
     # Pass only secrets the shared workflow declares: GitHub refuses to start a
     # workflow that is passed any other. It reads the built-in token by itself.
     secrets:
