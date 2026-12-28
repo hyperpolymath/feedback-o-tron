@@ -13,7 +13,7 @@ jobs:
     # Switched off on purpose: this job pushes the code to other hosting sites.
     # To turn mirroring on, remove the next line.
     if: false
-    uses: metadatastician/standards/.github/workflows/mirror-reusable.yml@e221196faffed8463cb7361fd33feba47f3cec2b
+    uses: metadatastician/standards/.github/workflows/mirror-reusable.yml@4fb583bb942612809c1db3b050d90b1aec7dff19
     secrets:
       BITBUCKET_SSH_KEY: ${{ secrets.BITBUCKET_SSH_KEY }}
       CODEBERG_SSH_KEY: ${{ secrets.CODEBERG_SSH_KEY }}

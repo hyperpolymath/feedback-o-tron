@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   scorecard:
-    uses: metadatastician/standards/.github/workflows/scorecard-reusable.yml@e221196faffed8463cb7361fd33feba47f3cec2b
+    uses: metadatastician/standards/.github/workflows/scorecard-reusable.yml@4fb583bb942612809c1db3b050d90b1aec7dff19
     # The shared workflow's jobs ask for all four. GitHub refuses to start a
     # workflow whose jobs ask for more than the caller grants.
     permissions:

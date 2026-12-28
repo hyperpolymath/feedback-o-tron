@@ -15,6 +15,6 @@ permissions:
 
 jobs:
   governance:
-    uses: metadatastician/standards/.github/workflows/governance-reusable.yml@e221196faffed8463cb7361fd33feba47f3cec2b
+    uses: metadatastician/standards/.github/workflows/governance-reusable.yml@4fb583bb942612809c1db3b050d90b1aec7dff19
     secrets:
       HYPATIA_SCAN_PAT: ${{ secrets.HYPATIA_SCAN_PAT }}
