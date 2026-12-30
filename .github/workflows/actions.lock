@@ -46,6 +46,7 @@ workflows:
         - 'metadatastician/standards@e221196faffed8463cb7361fd33feba47f3cec2b'
     '.github/workflows/secret-scanner.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'metadatastician/standards@e221196faffed8463cb7361fd33feba47f3cec2b'
         - 'trufflesecurity/trufflehog@3dc82c45120c916f3c5bbc5d56f4a75bbb70cb47'
     '.github/workflows/sonarcloud.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
